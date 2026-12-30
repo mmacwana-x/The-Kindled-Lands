@@ -1,0 +1,232 @@
+import { quest, make, show, TOPICS, ALL } from './questions.js';
+import { GUIDE } from './guide.js';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const wait = ms => new Promise(f => setTimeout(f, ms));
+const replay = (e, cls) => { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
+
+// ---------- icons
+const ICON = {
+  play: 'M8 5.2v13.6L19 12z', 'map-i': 'M9 4 3 6.5V20l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c1-4 4-6 7.500-6s6.500 2 7.500 6',
+  'help-i': 'M8.800 9a3.200 3.200 0 1 1 5 2.700c-1.200.8-1.800 1.400-1.800 2.800M12 18.400v.1', close: 'M6 6l12 12M18 6 6 18', check: 'M5 12.500l4.500 4.500L19 7.500', again: 'M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500',
+  up: 'M12 20V4M5 11l7-7 7 7', down: 'M12 4v16M5 13l7 7 7-7', same: 'M5 9h14M5 15h14', next: 'M4 12h16M13 5l7 7-7 7', eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z',
+  book: 'M12 6c-2-1.500-5-2-8-2v14c3 0 6 .500 8 2 2-1.500 5-2 8-2V4c-3 0-6 .500-8 2zM12 6v14', 'saved-i': 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', lantern: 'M8 8h8l1.500 12h-11zM9 8a3 3 0 0 1 6 0M12 12.500v3', flask: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.800 3h10.400a2 2 0 0 0 1.800-3l-5-9V3M7.600 15h8.800', bolt: 'M13 2.500 5 14h6l-1 7.500 8-11.500h-6z', leaf: 'M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8',
+  compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.800 8.200l-2.300 5.300-5.300 2.300 2.300-5.300z', lens: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.300 15.300 21 21', comb: 'M4 6h16v5H4zM6 11v7M10 11v7M14 11v7M18 11v7', drop: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+};
+const NS = 'http://www.w3.org/2000/svg';
+for (const k in ICON) { const s = document.createElementNS(NS, 'symbol'), p = document.createElementNS(NS, 'path'); s.id = k; s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', ICON[k]); s.append(p); $('#icons').append(s); }
+const icon = (k, cls) => { const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICON[k]); s.append(p); if (cls) s.setAttribute('class', cls); return s; };
+
+// ---------- regions: each pun names what the land tests, and each color comes from its hero
+const LANDS = [
+  { id: 'mole', name: 'Mole Hills', sub: 'Chemistry', hero: 'alch', acc: '#ffa566', ink: '#33170b', icon: 'flask', art: 'ath', x: 262, y: 352 },
+  { id: 'joule', name: 'Crown Joules', sub: 'Physics', hero: 'storm', acc: '#86bcff', ink: '#0c2144', icon: 'bolt', art: 'storm', x: 946, y: 276 },
+  { id: 'peer', name: 'Peer View', sub: 'Science practices and teaching', hero: 'lens', acc: '#ffd98f', ink: '#3a2708', icon: 'lens', art: 'rest', x: 642, y: 560 },
+  { id: 'gene', name: 'Gene Pool', sub: 'Life science', hero: 'green', acc: '#a5dd7c', ink: '#16300c', icon: 'leaf', art: 'root', x: 196, y: 680 },
+  { id: 'star', name: 'Starboard Isles', sub: 'Earth and space science', hero: 'way', acc: '#bdb0ff', ink: '#1e1650', icon: 'compass', art: 'sky', x: 1086, y: 690 },
+];
+
+// ---------- saved progress
+// Every answer saves by itself: in this browser's storage, and in the player's private record when opened in Claude.
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }, DAY = 864e5;
+const KEY = 'kindled', SPARE = 'kindled-spare', FRESH = { at: 0, look: { skin: 1, style: 2, hair: 0 }, sound: true, region: 0, lands: {}, tally: {}, seen: {}, miss: {}, quests: {} };
+const copy = v => JSON.parse(JSON.stringify(v)), whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+// Read a save defensively: any damaged part falls back to a fresh value instead of breaking the game.
+function clean(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null; const s = copy(FRESH);
+  if (Number.isFinite(raw.at) && raw.at >= 0) s.at = raw.at;
+  for (const k in s.look) if (whole(raw.look?.[k], 4)) s.look[k] = raw.look[k];
+  if (typeof raw.sound === 'boolean') s.sound = raw.sound; if (whole(raw.region, 4)) s.region = raw.region;
+  const lantern = l => l && whole(l.step, 3) && Number.isFinite(l.due) && l.due >= 0 ? { step: l.step, due: l.due } : null, tallied = t => Array.isArray(t) && whole(t[0], 1e6) && whole(t[1], 1e6) && t[0] <= t[1];
+  for (const k in TOPICS) { const l = lantern(raw.lands?.[k]); if (l) s.lands[k] = l; }
+  for (const k in ALL) { if (tallied(raw.tally?.[k])) s.tally[k] = [raw.tally[k][0], raw.tally[k][1]]; for (const m of ['seen', 'miss']) if (Array.isArray(raw[m]?.[k])) s[m][k] = [...new Set(raw[m][k].filter(i => whole(i, 500)))]; }
+  // Saves from the first version kept one lantern and six gas skills, all in Mole Hills.
+  if (!raw.lands) { const l = lantern(raw); if (l?.due) s.lands.mole = l; for (const [was, now] of [['direction', 'gases'], ['strength', 'gases'], ['combination', 'gases'], ['kelvin', 'gases'], ['particles', 'matter'], ['classroom', 'matter']]) if (tallied(raw.tally?.[was])) { const t = s.tally[now] ??= [0, 0]; t[0] += raw.tally[was][0]; t[1] += raw.tally[was][1]; } }
+  for (const land in TOPICS) { const q = raw.quests?.[land]; if (q && Array.isArray(q.Q) && q.Q.length >= 6 && q.Q.length <= 12 && whole(q.pos, q.Q.length) && q.first && q.retried && Array.isArray(q.out) && q.Q.every(x => x && TOPICS[land][x.kind] && typeof x.ask === 'string' && Array.isArray(x.options) && x.options.filter(o => o?.ok).length === 1)) s.quests[land] = q; }
+  return s;
+}
+const read = key => { try { return clean(JSON.parse(localStorage.getItem(key))); } catch { return null; } };
+let save = read(KEY) ?? read(SPARE) ?? copy(FRESH), cloudDoc = null, canSave = true, writing = Promise.resolve();
+const loaded = copy(save);
+function store() { try { const t = JSON.stringify(save); localStorage.setItem(KEY, t); canSave = localStorage.getItem(KEY) === t; if (canSave) localStorage.setItem(SPARE, t); } catch { canSave = false; } return canSave; }
+function keep() {
+  save.at = Math.max(Date.now(), save.at + 1); store(); lock(); replay($('#saved'), canSave ? 'in' : 'off');
+  if (cloudDoc) { const doc = { at: save.at, json: JSON.stringify(save) }; writing = writing.then(() => cloudDoc.set(doc)).catch(() => {}); }
+}
+// Take in progress from another tab, device, or save code without disturbing a quest being played.
+function adopt(next) { const id = screen() === 'duel' && LANDS[at].id, mine = id && save.quests[id]; save = next; if (id) { if (mine) save.quests[id] = mine; else delete save.quests[id]; } world?.dress(save.look); drawPins(); drawSound(); if (screen() !== 'duel') choose(save.region, true); }
+addEventListener('storage', e => { if (e.key !== KEY) return; const n = read(KEY); if (n && n.at > save.at) adopt(n); });
+for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => { if (save.at && (n === 'pagehide' || document.hidden)) { const n2 = read(KEY); if (!n2 || n2.at <= save.at) store(); } }, true);
+try { navigator.storage?.persist?.().catch(() => {}); } catch {}
+// Join a newer save with whatever was played here since the page opened. Returns true if something here was new.
+function join(there) {
+  const here = save, next = there, played = here.at > loaded.at, same = (m, k) => JSON.stringify(here[m][k]) === JSON.stringify(loaded[m][k]);
+  for (const k in here.tally) { const was = loaded.tally[k] ?? [0, 0], t = next.tally[k] ?? [0, 0]; next.tally[k] = [t[0] + here.tally[k][0] - was[0], t[1] + here.tally[k][1] - was[1]]; }
+  for (const [m, keys] of [['lands', TOPICS], ['quests', TOPICS], ['seen', ALL], ['miss', ALL]]) for (const k in keys) if (!same(m, k)) { if (here[m][k]) next[m][k] = here[m][k]; else delete next[m][k]; }
+  if (JSON.stringify(here.look) !== JSON.stringify(loaded.look)) next.look = here.look; next.at = Math.max(next.at, here.at); adopt(next); Object.assign(loaded, copy(next)); store(); return played;
+}
+// localStorage reaches the disk with a delay, so a crash can lose the last minute. This second copy is written at once.
+let vault = null;
+const lock = () => { if (vault) try { vault.transaction('s', 'readwrite', { durability: 'strict' }).objectStore('s').put(JSON.stringify(save), 'save'); } catch {} };
+const vaultReady = new Promise(done => { try {
+  const o = indexedDB.open('kindled', 1); o.onupgradeneeded = () => o.result.createObjectStore('s'); o.onerror = o.onblocked = () => done();
+  o.onsuccess = () => { const db = o.result, g = db.transaction('s').objectStore('s').get('save'); db.onversionchange = () => db.close(); g.onerror = () => done(); g.onsuccess = () => { let v = null; try { v = clean(JSON.parse(g.result)); } catch {} vault = db; if (v && v.at > save.at || v && v.at > loaded.at) { if (join(v)) keep(); } else if (save.at) lock(); done(); }; };
+} catch { done(); } });
+(async () => {
+  try {
+    const db = await window.claude?.use?.('db'), user = await window.claude?.use?.('user'); if (!db || !user) return; await vaultReady;
+    const doc = db.doc('data/users/' + await user.id() + '/quest'), snap = await doc.get(); if (!snap.exists && snap.metadata?.fromCache) return;
+    const d = snap.exists ? snap.data() : null, there = d && clean(d.json ? JSON.parse(d.json) : d); cloudDoc = doc;
+    if (there && there.at > loaded.at) { if (join(there)) keep(); else lock(); } else if (save.at && (!there || save.at > there.at)) keep();
+  } catch {}
+})();
+// Save codes move progress to another device. The check digits catch a code that was cut short or mistyped.
+const sum = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+const toCode = () => { const { look, lands, tally, seen, miss, at, sound } = save, t = btoa(JSON.stringify({ look, lands, tally, seen, miss, at, sound })).replace(/=+$/, ''); return `KL1-${t}-${sum(t)}`; };
+function fromCode(c) { const m = c.replace(/\s/g, '').match(/^KL1-([A-Za-z0-9+/]+)-([a-z0-9]+)$/); if (!m || sum(m[1]) !== m[2]) return null; try { return clean(JSON.parse(atob(m[1]))); } catch { return null; } }
+
+// ---------- sound
+let ac; const tone = (f, at, len, vol = .12, type = 'sine') => { if (!save.sound) return; try { ac ??= new AudioContext(); if (ac.state === 'suspended') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len); } catch {} };
+const sfx = { tap: () => tone(520, 0, .09, .05), right: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .075, .7, .1, 'triangle')), wrong: () => { tone(247, 0, .3, .1); tone(208, .13, .45, .1); }, win: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .1, 1.3, .1, 'triangle')) };
+
+// ---------- 3D world loads behind the title
+let world = null; const canvas = $('#world');
+const loading = import('./world.js').then(async m => { await document.fonts?.ready; await wait(60); world = m.start(canvas, save.look); window.__world = world; world.accent(LANDS[0].acc); guide(); rehearse(); return world; }).catch(e => { console.error(e); return null; });
+
+// ---------- screens
+let at = 0, busy = false; const screen = () => document.body.dataset.screen;
+const go = s => { document.body.dataset.screen = s; if (s === 'duel' || s === 'hero') world?.play(); else setTimeout(() => { if (!['duel', 'hero'].includes(screen())) world?.stop(); }, 450); };
+async function iris(x, y, during) { const i = $('#iris'); i.style.setProperty('--ix', x + 'px'); i.style.setProperty('--iy', y + 'px'); await wait(20); i.classList.add('shut'); await wait(520); await during(); i.style.setProperty('--ix', '50%'); i.style.setProperty('--iy', '45%'); await wait(80); i.classList.remove('shut'); }
+
+// ---------- map
+const land = $('#land'); LANDS.forEach((l, i) => { const b = el('button', 'pin glass', icon(l.icon)); b.setAttribute('aria-label', l.name + ', ' + l.sub); b.style.left = l.x / 13.66 + '%'; b.style.top = l.y / 10.24 + '%'; b.onclick = () => { sfx.tap(); choose(i); }; $('#pins').append(b); });
+const drawPins = () => $$('.pin').forEach((b, i) => { b.setAttribute('aria-pressed', i === at); b.classList.toggle('acc', i === at); b.classList.toggle('glass', i !== at); b.querySelector('.due')?.remove(); if (save.lands[LANDS[i].id]?.due <= today()) { const d = el('span', 'due'); d.title = 'Ready to relight'; b.append(d); } });
+function pan() {
+  const W = innerWidth, H = innerHeight, k = Math.max(W / 1366, H / 1024) * (W < 700 ? 1.02 : 1.06), w = 1366 * k, h = 1024 * k, l = LANDS[at], clamp = (v, lo) => Math.min(0, Math.max(lo, v)), wide = W / H > 1.2 && H > 560, fx = wide ? 674 + (l.x - 674) * .3 : l.x, fy = wide ? 470 + (l.y - 470) * .15 : l.y;
+  land.style.width = w + 'px'; land.style.height = h + 'px'; land.style.transform = `translate(${clamp(W / 2 - fx * k, W - w)}px,${clamp(H * (wide ? .44 : .36) - fy * k, H - h)}px)`;
+}
+const sub = l => save.quests[l.id] ? `Continue: ${Object.keys(save.quests[l.id].first).length} of 6 answered` : l.sub;
+function choose(i, quiet) {
+  at = (i + LANDS.length) % LANDS.length; if (!quiet && save.region !== at) { save.region = at; keep(); } const l = LANDS[at], root = document.documentElement.style; root.setProperty('--acc', l.acc); root.setProperty('--ink', l.ink);
+  drawPins(); pan(); const p = $('#place'); p.querySelector('h2').textContent = l.name; p.querySelector('p').textContent = sub(l); $('#placeIcon').replaceChildren(...icon(l.icon).childNodes); $('#placeIcon').setAttribute('viewBox', '0 0 24 24'); setEnter('play', save.quests[l.id] ? 'Continue the quest' : 'Start the quest');
+  if (!quiet) replay(p.querySelector('.words'), 'swap'); guide(!quiet);
+}
+// The hero steps in only once the picture is decoded, so it is always sharp.
+const portrait = cls => { try { return world.portrait(cls, save.look); } catch { return `img/h_${cls}.webp`; } };
+async function guide(step) { const g = $('#guide'), l = LANDS[at], im = new Image(); im.src = world ? portrait(l.hero) : `img/h_${l.hero}.webp`; try { await im.decode(); } catch {} if (LANDS[at] !== l || g.src === im.src) return; g.src = im.src; if (step) replay(g, 'in'); }
+// Draw the other portraits while nothing is moving, so changing regions never stalls.
+const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(f, 250);
+function rehearse(i = 0) { if (i < LANDS.length) idle(() => { if (!['duel', 'hero'].includes(screen())) portrait(LANDS[i].hero); rehearse(i + 1); }); }
+const setEnter = (k, label) => { const b = $('#enter'); b.replaceChildren(icon(k, k === 'play' ? 'solid' : '')); b.setAttribute('aria-label', label); };
+async function enter() {
+  if (busy) return; const l = LANDS[at]; sfx.tap(); 
+  busy = true; const b = $$('.pin')[at].getBoundingClientRect();
+  await iris(b.x + b.width / 2, b.y + b.height / 2, async () => { const slow = setTimeout(() => $('#iris').classList.add('slow'), 300), ready = await loading; clearTimeout(slow); $('#iris').classList.remove('slow'); if (!ready) { $('#place p').textContent = 'This device could not start 3D'; return; } world.accent(l.acc); world.theme(l.id, l.hero); world.shot('far', true); begin(true); go('duel'); });
+  busy = false;
+}
+
+// ---------- quest
+let Q = [], pos = 0, out = [], missed = false, first = {}, retried = {}, locked = false, run = 0;
+// Called at every change in a quest, so closing the page loses nothing.
+const checkpoint = (next = pos) => { save.quests[LANDS[at].id] = copy({ Q, pos: next, first, retried, out: next === pos ? out : [], missed: next === pos && missed }); keep(); };
+function begin(resume) {
+  run++; const id = LANDS[at].id, s = resume && save.quests[id]; kinds = Object.keys(TOPICS[id]); out = []; missed = false; if (s) ({ Q, pos, first, retried, out, missed } = copy(s)); else { Q = quest(id, save); pos = 0; first = {}; retried = {}; }
+  if (pos >= Q.length) { setTimeout(finish, 0); return; }
+  drawPips(); $('#ask').classList.add('away'); $('#gas').style.opacity = 0; $('#mark').replaceChildren(); world.set(null); const r = run; setTimeout(() => { if (r === run && screen() === 'duel') { world.shot('duel'); setTimeout(() => r === run && screen() === 'duel' && ask(!!s), 1300); } }, 350);
+}
+let kinds = Object.keys(TOPICS.mole); const lit = k => first[k] === true || retried[k] === true;
+const drawPips = () => $('#pips').replaceChildren(...kinds.map(k => { const now = Q[pos]?.kind === k, li = el('li', [now && 'now', lit(k) && 'lit', !now && first[k] === false && !lit(k) && 'back'].filter(Boolean).join(' ')); li.setAttribute('aria-label', ALL[k] + (lit(k) ? ', done' : '')); return li; }));
+const row = q => q.change ? ['V', 'n', 'T'].map(k => [k, k === 'T' && q.temps ? `${q.temps[0]} → ${q.temps[1]} °C`.replace(/-/g, '−') : q.change[k][0] !== q.change[k][1] ? show(q.change[k]) : '=']) : q.chips;
+function chips(q, answer) {
+  const c = $('#gas'), r = row(q); c.style.opacity = r ? 1 : 0; if (!r) return; if (answer) { const b = c.querySelector('.p b'); b.textContent = answer; c.querySelector('.p').classList.add('on'); replay(b, 'num'); return; }
+  c.replaceChildren(...r.map(([k, v]) => el('span', v === '=' ? '' : 'on', k, el('b', v === '=' ? '' : 'num', v))), el('span', 'p', q.out ?? 'P', el('b', '', '?')));
+}
+function ask(resumed) {
+  const q = Q[pos]; if (!resumed) { missed = false; out = []; } locked = false; drawPips(); world.set(q.change); $('#question').textContent = q.ask; $('#note').hidden = true; chips(q);
+  if (q.change) setTimeout(() => Q[pos] === q && world.change(), 500);
+  const most = Math.max(...q.options.map(o => o.label.length)), long = most > 14, box = $('#options'); box.className = long ? 'long' : most > 7 ? 'mid' : ''; box.style.setProperty('--n', q.options.length);
+  box.replaceChildren(...q.options.map((o, i) => { const b = el('button', 'opt acc'); if (o.icon) b.append(icon(o.icon)); b.append(o.label); b.style.setProperty('--i', i); b.disabled = out.includes(o.label); b.onclick = () => answer(o, b); return b; })); if (missed) clue(q); $('#ask').classList.remove('away'); checkpoint();
+}
+function mark(ok) { const m = $('#mark'); m.className = ''; const f = el('div', 'face ' + (ok ? 'yes' : 'no'), icon(ok ? 'check' : 'close')); f.setAttribute('role', 'img'); f.setAttribute('aria-label', ok ? 'Right' : 'Not yet'); m.replaceChildren(...(ok ? [el('i', 'ring'), el('i', 'ring')] : []), f); }
+const unmark = async () => { $('#mark').classList.add('bye'); await wait(240); $('#mark').replaceChildren(); };
+const note = (...kids) => { const n = $('#note'); n.replaceChildren(...kids); n.hidden = false; replay(n, 'swap'); };
+// After a miss, show the equation with the changed quantities lit.
+function clue(q) {
+  const r = row(q); if (!r) return; const e = q.eq ?? { out: 'P', top: 'n R T', bot: 'V' }, hot = r.filter(([, v]) => v !== '=').map(([k]) => k), side = t => el('i', '', ...t.split(' ').flatMap((w, i) => [i ? ' ' : '', hot.includes(w.replace(/²$/, '')) ? el('b', '', w) : w]));
+  note(el('span', 'eq', e.out + ' =', el('span', e.bot ? '' : 'flat', side(e.top), ...(e.bot ? [side(e.bot)] : []))), ...(q.temps ? [el('span', '', 'K = °C + 273')] : []));
+}
+async function answer(o, b) {
+  if (locked) return; locked = true; const q = Q[pos], r = run; $('#ask').classList.add('away');
+  if (!o.ok) {
+    if (!missed) { missed = true; record(q, false); } b.disabled = true; out.push(o.label); checkpoint(); sfx.wrong(); mark(false); await world.wrong(); if (r !== run || screen() !== 'duel') return; await unmark(); clue(q); $('#ask').classList.remove('away'); locked = false; return;
+  }
+  if (!missed) record(q, true);
+  const end = pos === Q.length - 1; checkpoint(pos + 1); const fly = world.right(q.change && q.p, end); await wait(430); if (r !== run) return; end ? sfx.win() : sfx.right(); mark(true); if (q.why) chips(q, q.why.p); drawPips(); await fly; if (r !== run || screen() !== 'duel') return; await unmark();
+  if (q.why) note(...q.why.parts.map(t => el('span', '', t)), icon('next'), el('b', '', q.why.out + ' ' + q.why.p)); else note(q.note);
+  const n = el('button', 'opt acc next', icon(end ? 'lantern' : 'next')); n.setAttribute('aria-label', end ? 'Light the lantern' : 'Next'); n.onclick = next; const box = $('#options'); box.className = ''; box.replaceChildren(n); $('#ask').classList.remove('away');
+}
+function record(q, ok) {
+  const k = q.kind; if (Number.isInteger(q.id)) { save.seen[k] = [...(save.seen[k] ?? []).filter(i => i !== q.id), q.id]; const m = (save.miss[k] ?? []).filter(i => i !== q.id); save.miss[k] = ok ? m : [...m, q.id]; }
+  if (first[k] === undefined) { first[k] = ok; const t = save.tally[k] ??= [0, 0]; t[0] += ok; t[1]++; if (!ok) Q.push(make(k, { ...save, miss: {} }, q.id)); } else retried[k] = ok;
+}
+async function next() { if (busy) return; busy = true; sfx.tap(); $('#ask').classList.add('away'); await wait(260); if (screen() !== 'duel') { busy = false; return; } if (pos === Q.length - 1) finish(); else { pos++; ask(); } busy = false; }
+
+// ---------- rest
+const SAY = {
+  mole: ['why squeezing a gas raises its pressure', 'why gas laws need kelvin', 'why boiling water does not split into hydrogen and oxygen', 'why salt water conducts but solid salt does not'],
+  joule: ['why a thrown ball still accelerates at the top', 'why airbags work', 'why adding a parallel branch raises the current', 'why a still magnet makes no current'],
+  gene: ['where a tree’s mass comes from', 'how bacteria become resistant', 'why a fourth child still has even odds', 'why energy pyramids get narrow'],
+  star: ['why seasons are not about distance', 'why the Moon has phases', 'why ocean plates sink', 'why coasts are milder'],
+  peer: ['how a theory differs from a law', 'how data can be precise but wrong', 'why experiments need a control', 'why you ask before you correct a student'],
+};
+function finish() {
+  const good = kinds.filter(k => first[k]).length; const land = LANDS[at], step = good >= 5 ? Math.min(3, (save.lands[land.id]?.step ?? 0) + 1) : 1, days = [1, 1, 3, 7][step], say = SAY[land.id]; save.lands[land.id] = { step, due: today() + days * DAY }; delete save.quests[land.id]; keep(); $('#rest .fill').src = `img/${land.art}.webp`;
+  const lamps = el('div', 'lamps', ...kinds.map((k, i) => { const s = icon('lantern', lit(k) ? 'lit' : ''); s.style.setProperty('--i', i); return s; })); lamps.setAttribute('role', 'img'); lamps.setAttribute('aria-label', kinds.filter(lit).length + ' of 6 lanterns lit');
+  const again = el('button', 'round glass', icon('again')); again.setAttribute('aria-label', 'Play again'); again.onclick = () => { sfx.tap(); world.shot('far', true); begin(); go('duel'); }; const map = el('button', 'round acc', icon('map-i')); map.id = 'done'; map.setAttribute('aria-label', 'Back to the map'); map.onclick = toMap;
+  $('#result').replaceChildren(el('h2', '', `${good} of 6 on the first try`), lamps, el('p', '', 'Say it out loud: ' + say[Math.floor(Math.random() * say.length)] + '.'), el('p', '', days === 1 ? 'Relight tomorrow' : `Relight in ${days} days`), el('div', 'pair', again, map)); go('rest');
+}
+const toMap = () => { sfx.tap(); run++; busy = false; shut(); go('map'); choose(at, true); rehearse(); };
+
+// ---------- hero
+let tab = 'style'; const TABS = ['style', 'hair', 'skin'];
+function drawHero() {
+  $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); $('.tabs').style.setProperty('--at', TABS.indexOf(tab)); const colors = { hair: world.HAIR, skin: world.SKIN }[tab];
+  $('#swatches').replaceChildren(...[0, 1, 2, 3, 4].map(i => { const b = el('button', 'sw', colors ? '' : String(i + 1)); if (colors) b.style.background = colors[i]; b.setAttribute('aria-label', { style: 'Hair style ', hair: 'Hair color ', skin: 'Skin tone ' }[tab] + (i + 1)); b.setAttribute('aria-pressed', save.look[tab] === i); b.style.animationDelay = i * 40 + 'ms'; b.onclick = () => { sfx.tap(); save.look = { ...save.look, [tab]: i }; keep(); world.dress(save.look); $$('.sw').forEach((s, j) => s.setAttribute('aria-pressed', i === j)); }; return b; }));
+}
+$$('.tabs button').forEach(b => b.onclick = () => { sfx.tap(); tab = b.dataset.tab; drawHero(); });
+$('#toHero').onclick = async () => { if (busy) return; sfx.tap(); busy = true; if (await loading) { const l = LANDS[at]; world.accent(l.acc); world.theme(l.id, l.hero); world.set(null); world.shot('hero', true); drawHero(); go('hero'); } busy = false; };
+$('#wear').onclick = toMap;
+
+// ---------- help
+const drawSound = () => { const b = $('#sound'); b.textContent = save.sound ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', save.sound); };
+const say = t => { $('#codeSay').textContent = t; replay($('#codeSay'), 'swap'); };
+$('#copyCode').onclick = async () => { sfx.tap(); const c = toCode(), f = $('#code'); f.value = c; try { await navigator.clipboard.writeText(c); say('Code copied.'); } catch { f.focus(); f.select(); say('Select the code and copy it.'); } };
+let before = null;
+$('#loadCode').onclick = () => { sfx.tap(); const b = $('#loadCode'); if (before) { adopt(before); before = null; keep(); b.textContent = 'Load code'; drawRecord(); return say('Your earlier progress is back.'); } const n = fromCode($('#code').value); if (!n) return say('That code is incomplete. Copy it again.'); before = copy(save); n.region = save.region; adopt(n); keep(); drawRecord(); b.textContent = 'Undo'; $('#code').value = ''; say('Progress loaded.'); };
+$('#sound').onclick = () => { save.sound = !save.sound; keep(); drawSound(); sfx.tap(); };
+function drawRecord() { $('#record').replaceChildren(...Object.keys(TOPICS[LANDS[at].id]).map(k => { const [a, n] = save.tally[k] ?? [0, 0], i = el('i'); i.style.setProperty('--w', (n ? a / n * 100 : 0) + '%'); return el('div', 'bar', el('span', '', ALL[k]), i, el('b', '', n ? `${a} of ${n}` : '–')); })); $('#saveState').textContent = canSave ? 'Your progress saves by itself in this browser after every answer.' : 'This browser is blocking saves. Turn off Private Browsing, or keep a save code.'; }
+function openHelp() { sfx.tap(); if (!save.at) store(); before = null; $('#loadCode').textContent = 'Load code'; $('#code').value = ''; $('#codeSay').textContent = ''; drawRecord(); $('#recordT').textContent = LANDS[at].name + ': right on the first try'; $('#help').classList.remove('out'); $('#help').showModal(); }
+const shut = () => { const h = $('dialog[open]'); if (!h) return; h.classList.add('out'); setTimeout(() => { h.close(); h.classList.remove('out'); }, 260); };
+$('#toHelp').onclick = openHelp; $$('.shut').forEach(b => b.onclick = shut); $$('dialog').forEach(d => { d.addEventListener('cancel', e => { e.preventDefault(); shut(); }); d.addEventListener('click', e => { if (e.target === d && e.clientX < d.getBoundingClientRect().left) shut(); }); });
+
+// ---------- study guide: the master equation sheet, folded so only names and equations show
+let page = 0; const tidy = t => t.replace(/super>/g, 'sup>');
+function drawGuide(i) {
+  page = i; const l = LANDS[i], g = $('#study'); g.style.setProperty('--acc', l.acc); g.style.setProperty('--ink', l.ink); g.style.setProperty('--at', i); $$('#shelf button').forEach((b, j) => b.setAttribute('aria-selected', i === j)); $('#studyT').textContent = l.sub;
+  $('#sheet').innerHTML = GUIDE[l.id].map(([t, rows]) => `<h3>${t}</h3>` + rows.map(([n, eq, sym, why, trap]) => `<details><summary><span>${tidy(n)}</span><b>${tidy(eq)}</b></summary>${sym ? `<p class="sym">${tidy(sym)}</p>` : ''}<p>${tidy(why)}</p><p>${tidy(trap)}</p></details>`).join('')).join(''); replay($('#sheet'), 'swap'); g.scrollTop = 0;
+}
+$('#shelf').append(...LANDS.map((l, i) => { const b = el('button', '', icon(l.icon)); b.setAttribute('role', 'tab'); b.setAttribute('aria-label', l.sub); b.onclick = () => { sfx.tap(); drawGuide(i); }; return b; }));
+const openGuide = () => { sfx.tap(); drawGuide(at); $('#study').classList.remove('out'); $('#study').showModal(); };
+$('#toGuide').onclick = openGuide;
+
+// ---------- input
+$('#begin').onclick = async () => { sfx.tap(); await Promise.race([vaultReady, wait(800)]); go('map'); choose(save.region); }; $('#enter').onclick = enter; $('#toMap').onclick = toMap;
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return; const s = screen(), k = e.key.toLowerCase(); if ($('dialog[open]')) { if (k === ($('#help').open ? 'h' : 'g')) shut(); return; }
+  if (k === 'h') return openHelp(); if (k === 'g' && s !== 'duel') return openGuide(); if (k === 'm' && s !== 'home') return toMap();
+  if (s === 'map' && (k === 'arrowright' || k === 'arrowleft')) { sfx.tap(); return choose(at + (k === 'arrowright' ? 1 : -1)); }
+  if (s === 'duel' && !$('#ask').classList.contains('away')) { const b = $$('#options .opt')[+k - 1]; if (b && !b.disabled) return b.click(); }
+  if (k === 'enter' && document.activeElement?.tagName !== 'BUTTON') ({ home: () => $('#begin').click(), map: enter, hero: toMap, rest: () => $('#done')?.click(), duel: () => $('.next')?.click() })[s]?.();
+});
+$('#iris').append(icon('lantern')); addEventListener('resize', pan); drawSound(); choose(save.region, true);

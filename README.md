@@ -1,0 +1,33 @@
+# The Kindled Lands
+
+A cozy fantasy RPG for reviewing the Praxis 5436 General Science exam. Travel a storybook map, answer six questions per quest in a 3D duel, and come back to relight each lantern after 1, 3, and 7 days.
+
+| Region | Covers |
+| --- | --- |
+| Mole Hills | Chemistry |
+| Crown Joules | Physics |
+| Gene Pool | Life science |
+| Starboard Isles | Earth and space science |
+| Peer View | Science practices and teaching |
+
+The question bank has 244 original questions, plus generated gas law and equation questions. The study guide holds 62 equations with their principles.
+
+## Play
+
+Tap or click a region. On a keyboard: arrow keys change region, 1–4 answer, Enter continues, M opens the map, G opens the study guide, and H opens help.
+
+## Saving
+
+Progress saves in your browser after every answer, including the middle of a quest. To move to another device, copy a save code from Help and load it there. Nothing is sent to a server.
+
+## Files
+
+- `index.html`, `style.css`: page and layout
+- `game.js`: screens, quests, saving, and input
+- `questions.js`, `bank.js`: question generators and the question bank
+- `guide.js`: the study guide
+- `world.js`, `models.js`: the 3D duel, built with three.js from a CDN
+
+There is no build step. To run it locally: `python3 -m http.server`, then open `http://localhost:8000`.
+
+Questions are original and follow the public topic outline. Not affiliated with or endorsed by ETS. Praxis is a trademark of ETS.

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Kindled Lands</title>
+<meta name="claude:search" content="The Kindled Lands is a cozy fantasy RPG for reviewing the Praxis 5436 General Science exam. Tap a region on a storybook map, then answer original chemistry, physics, life science, earth and space, and science teaching questions in a live 3D duel with a stone guardian. A study game, quiz game and low-poly web game with a customizable hero.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body data-screen="home">
+<canvas id="world" aria-label="The Mole Hills guardian. Drag to look around."></canvas>
+
+<main>
+<section class="screen" id="home">
+  <img class="fill" src="img/home.webp" alt="A cloaked hero by a campfire, looking across a village to the mountains at sunset">
+  <div class="title"><h1>The Kindled Lands</h1><p>Praxis 5436 review</p></div>
+  <button class="round big acc" id="begin" aria-label="Start"><svg class="solid"><use href="#play"/></svg></button>
+</section>
+
+<section class="screen" id="map" aria-label="Map">
+  <div id="land"><img src="img/land.webp" alt="One continent with five regions"><div id="pins"></div></div>
+  <img id="guide" alt="">
+  <div class="glass card" id="place">
+    <svg id="placeIcon"><use/></svg>
+    <div class="words" aria-live="polite"><h2></h2><p></p></div>
+    <button class="round acc" id="enter"><svg><use/></svg></button>
+  </div>
+</section>
+
+<section class="screen" id="hero" aria-label="Your hero">
+  <div class="glass panel" id="wardrobe">
+    <div class="tabs" role="tablist"><i></i><button role="tab" data-tab="style" aria-label="Hair style"><svg><use href="#comb"/></svg></button><button role="tab" data-tab="hair" aria-label="Hair color"><svg><use href="#drop"/></svg></button><button role="tab" data-tab="skin" aria-label="Skin tone"><svg><use href="#user"/></svg></button></div>
+    <div class="swatches" id="swatches"></div>
+  </div>
+  <button class="round acc" id="wear" aria-label="Done"><svg><use href="#check"/></svg></button>
+</section>
+
+<section class="screen" id="duel" aria-label="Duel">
+  <div class="glass card" id="gas"></div>
+  <div id="mark" role="status"></div>
+  <div id="ask"><div class="glass" id="question"></div><div id="note" class="glass" hidden></div><div id="options"></div></div>
+</section>
+
+<section class="screen" id="rest" aria-label="Rest">
+  <img class="fill" src="img/rest.webp" alt="The hero rests by a campfire under a full moon" loading="lazy">
+  <div class="glass panel" id="result"></div>
+</section>
+</main>
+
+<nav>
+  <button class="round glass" id="toMap" aria-label="Map"><svg><use href="#map-i"/></svg></button>
+  <ol id="pips" aria-label="Quest progress"></ol>
+  <span class="gap"></span>
+  <span id="saved" aria-hidden="true"><svg><use href="#saved-i"/></svg></span>
+  <button class="round glass" id="toGuide" aria-label="Study guide"><svg><use href="#book"/></svg></button>
+  <button class="round glass" id="toHero" aria-label="Your hero"><svg><use href="#user"/></svg></button>
+  <button class="round glass" id="toHelp" aria-label="Help"><svg><use href="#help-i"/></svg></button>
+</nav>
+
+<dialog id="help" class="glass" aria-labelledby="helpT">
+  <header><h2 id="helpT">Help</h2><button class="round glass shut" aria-label="Close"><svg><use href="#close"/></svg></button></header>
+  <h3>How to play</h3>
+  <ul class="rows">
+    <li><svg><use href="#map-i"/></svg><span>Tap a region to travel there.</span></li>
+    <li><svg><use href="#flask"/></svg><span>In gas questions, watch the guardian’s chest. Its height is volume, the dots are the amount of gas, and their speed is temperature.</span></li>
+    <li><svg><use href="#check"/></svg><span>The land glows when you are right.</span></li>
+    <li><svg><use href="#again"/></svg><span>The land dims when you miss. Try again. That topic returns once more, and the question comes back in a later quest.</span></li>
+    <li><svg><use href="#lantern"/></svg><span>Lanterns fade after 1, 3, and 7 days. Come back to relight them.</span></li>
+  </ul>
+  <h3>Keyboard and mouse</h3>
+  <ul class="rows">
+    <li><kbd>← →</kbd><span>Change region</span></li>
+    <li><kbd>1–4</kbd><span>Answer</span></li>
+    <li><kbd>Enter</kbd><span>Go or continue</span></li>
+    <li><kbd>M</kbd><span>Map</span></li>
+    <li><kbd>G</kbd><span>Study guide</span></li>
+    <li><kbd>H</kbd><span>Help</span></li>
+    <li><kbd>Drag</kbd><span>Look around</span></li>
+  </ul>
+  <h3 id="recordT"></h3>
+  <div id="record"></div>
+  <h3>Saving</h3>
+  <p id="saveState"></p>
+  <p>To play on another device, copy a code here and load it there.</p>
+  <input id="code" type="text" aria-label="Save code" placeholder="Save code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="two"><button class="pill glass" id="copyCode">Copy code</button><button class="pill glass" id="loadCode">Load code</button></div>
+  <p id="codeSay" role="status"></p>
+  <button class="pill glass" id="sound" aria-pressed="true"></button>
+</dialog>
+<dialog id="study" class="glass" aria-labelledby="studyT">
+  <header><h2 id="studyT"></h2><button class="round glass shut" aria-label="Close"><svg><use href="#close"/></svg></button></header>
+  <div class="tabs five" id="shelf" role="tablist"><i></i></div>
+  <div id="sheet"></div>
+</dialog>
+<div id="iris" aria-hidden="true"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="icons"></defs></svg>
+<script type="module" src="game.js"></script>
+</body>
+</html>
