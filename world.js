@@ -5,7 +5,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, S, RoundedBoxGeometry, rim, rimI, reseed, density, R, rr, M, SM, C, mix, glow, brass, G, mesh, cyl, box, ico, tor, jit, rock, inst, island, put, fluff, lantern, gear, alembic, cloud, SK, athanor, hero2, halo, envmap } from './models.js';
+import { item } from './items.js';
+import { T, S, RoundedBoxGeometry, rim, rimI, reseed, density, R, rr, M, SM, C, mix, glow, brass, G, mesh, cyl, box, ico, tor, jit, rock, inst, island, put, fluff, lantern, gear, alembic, cloud, SK, athanor, hero2, pet, PETS, halo, envmap } from './models.js';
 
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const HAIR = ['#2a1a18', '#5b3320', '#b0592f', '#e0bf80', '#7f86a8'];
@@ -111,10 +112,12 @@ export function start(canvas, look) {
   }
   const LIGHT = { sun: 2.9, hemi: .9 };
   function dress(l) {
-    look = l; for (const k in heroes) { heroG.remove(heroes[k]); heroes[k].traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
-    for (const k in POSE) { reseed(777); const m = hero2(cls, { skin: SK[l.skin], style: l.style, hair: HAIR[l.hair], ...POSE[k] }); m.visible = k === pose; heroes[k] = m; heroG.add(m); }
+    look = l; if (friend?.userData.id !== (l.pet ?? undefined)) { if (friend) { S.remove(friend); friend.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); } friend = l.pet ? pet(l.pet) : null; if (friend) { friend.userData.id = l.pet; friend.scale.setScalar(1.15); S.add(friend); joy.v = 5; } }
+    trail = l.trail ? { id: l.trail, colors: item(l.trail).colors.map(c => C(c).multiplyScalar(1.35)) } : null; for (const k in heroes) { heroG.remove(heroes[k]); heroes[k].traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
+    for (const k in POSE) { reseed(777); const m = hero2(cls, { skin: SK[l.skin], style: l.style, hair: HAIR[l.hair], cape: item(l.cape)?.colors[0], ...POSE[k] }); m.visible = k === pose; heroes[k] = m; heroG.add(m); }
     squash.v = -3; sun.shadow.needsUpdate = true;
   }
+  let friend = null, trail = null, yaw = .43, yawV = 0, owe = 0; const joy = sp(0);
   let cls = 'alch', pose = 'idle'; const squash = sp(1), lean = sp(0);
   const setPose = k => { if (k === pose) return; pose = k; for (const n in heroes) heroes[n].visible = n === k; squash.x = .9; squash.v = 2; };
   dress(look);
@@ -156,7 +159,7 @@ export function start(canvas, look) {
   let ratio = Math.min(devicePixelRatio || 1, 2), wide = true, W = 0, H = 0;
   function frame() {
     const a = W / H; wide = a > 1.05; const far = wide ? Math.max(1, 1.42 / a) : 1;
-    if (shot === 'hero') { const l = wide; wantP.set(l ? .05 : -.75, 1.75, l ? 5.9 : 8.6); wantL.set(l ? -1.1 : -1.85, l ? 1.2 : .62, 1.55); }
+    if (shot === 'hero') { const l = wide; wantP.set(l ? .05 : -.75, 1.75, l ? 5.9 : 8.6); wantL.set(l ? -1.2 : -1.95, l ? 1.14 : .62, 1.55); }
     else if (shot === 'far') { wantP.set(-5, 6.5, 17); wantL.set(0, 2.4, 0); }
     else if (wide) { wantP.set(-.15, 2.5, 11.6 * far); wantL.set(-.05, 1.22, 0); }
     else { const k = Math.max(1, .52 / a); wantP.set(-4.1 * k, 3.8, 11.6 * k); wantL.set(-.22, .95, .2); }
@@ -164,12 +167,31 @@ export function start(canvas, look) {
   function size() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; r.setPixelRatio(ratio); r.setSize(W, H, false); comp.setPixelRatio(ratio); comp.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); frame(); }
   size(); new ResizeObserver(size).observe(canvas); camP.copy(wantP); camL.copy(wantL);
   let grab = null;
-  canvas.addEventListener('pointerdown', e => { grab = [e.clientX, e.clientY, drag.x, drag.y]; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (!grab) return; drag.x = Math.max(-.7, Math.min(.7, grab[2] - (e.clientX - grab[0]) / W * 1.8)); drag.y = Math.max(-.12, Math.min(.4, grab[3] + (e.clientY - grab[1]) / H)); });
+  canvas.addEventListener('pointerdown', e => { grab = [e.clientX, e.clientY, drag.x, drag.y, yaw]; yawV = 0; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (!grab) return; if (shot === 'hero') { const to = grab[4] + (e.clientX - grab[0]) / 110; yawV = Math.max(-9, Math.min(9, (to - yaw) * 26)); yaw = to; return; } drag.x = Math.max(-.7, Math.min(.7, grab[2] - (e.clientX - grab[0]) / W * 1.8)); drag.y = Math.max(-.12, Math.min(.4, grab[3] + (e.clientY - grab[1]) / H)); });
   for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { grab = null; });
 
   // ---------- loop
   const o = new T.Object3D(); let on = false, last = 0, t = 0, slow = 0, frames = 0, acc = 0, spin = 0; const stats = { fps: 0, ratio };
+  // The companion hops or floats beside the hero, cheers on a right answer, and droops on a miss.
+  function company(dt) {
+    spring(joy, dt, 90, 7);
+    if (friend) {
+      const side = wide || shot === 'hero', x = shot === 'hero' && !wide ? -2.72 : side ? -2.95 : -1.12, z = side ? 1.75 : 2.35, fly = friend.userData.fly, b = friend.userData.body, hop = fly ? Math.sin(t * 1.9) * .06 : Math.abs(Math.sin(t * 2.3)) * .035;
+      friend.position.set(x, .06 + (side ? fly : fly * .8) + hop + Math.max(0, joy.x) * .4, z); friend.rotation.y = shot === 'hero' ? .4 : .75; friend.rotation.z = fly ? Math.sin(t * 1.2) * .06 : 0;
+      b.scale.set(1 + Math.max(0, dusk.x) * .06, 1 - Math.max(0, dusk.x) * .16 + Math.sin(t * 4.6) * .012, 1); b.rotation.y = joy.x * 2.2;
+      b.children.forEach(m => { if (m.name) m.rotation.z = (m.name === 'wl' ? -1 : 1) * (.25 + Math.sin(t * (joy.x > .1 ? 22 : 9)) * .22); });
+    }
+    if (trail) for (owe += dt * 15; owe >= 1; owe--) {
+      const a = rr(0, 6.28), d = rr(.3, .75), c = trail.colors[Math.floor(R() * trail.colors.length)], at = pp.set(heroG.position.x + Math.cos(a) * d, rr(.1, 1.5), heroG.position.z + Math.sin(a) * d), k = trail.id;
+      if (k === 'petals' || k === 'flurry') { at.y = rr(1.7, 2.5); emit(at, vv.set(rr(-.25, .25), -.25, rr(-.25, .25)), 2.4, k === 'petals' ? rr(.026, .042) : rr(.014, .03), c, .18); }
+      else if (k === 'static') emit(at, vv.set(rr(-1.6, 1.6), rr(-1, 1.6), rr(-1.6, 1.6)), .38, rr(.016, .034), c);
+      else if (k === 'stardust') emit(at, vv.set(-Math.sin(a) * .9, .35, Math.cos(a) * .9), 1.7, rr(.014, .034), c);
+      else if (k === 'fireflies') { if (R() < .55) emit(at, vv.set(rr(-.3, .3), rr(-.1, .3), rr(-.3, .3)), 2.8, rr(.018, .03), c); }
+      else if (k === 'bubbles') { if (R() < .6) emit(at, vv.set(rr(-.15, .15), rr(.4, .8), rr(-.15, .15)), 2.2, rr(.03, .055), c); }
+      else emit(at, vv.set(rr(-.2, .2), rr(.5, 1.1), rr(-.2, .2)), 1.5, rr(.015, .034), c);
+    }
+  }
   function step(dt) {
     t += dt; spin += dt;
     spring(vol, dt, 60, 13); spring(amt, dt, 60, 14); spring(temp, dt, 40, 12); spring(pre, dt, 50, 7); spring(dusk, dt, 60, 15); spring(glowS, dt, 40, 9); spring(squash, dt, 260, 16); spring(lean, dt, 110, 13);
@@ -188,7 +210,8 @@ export function start(canvas, look) {
     h.rotation.x = .06 + Math.sin(t * 1.1) * .018 + dusk.x * .05; h.rotation.y = Math.sin(t * .5) * .05; h.position.y = 3.26 + Math.sin(t * 1.4) * .018;
     const blink = (t % 4.2) < .13 ? .15 : 1; for (const e of eyes) e.scale.y = blink * (awake ? 1.35 : 1);
     eyeM.color.set('#ffd873').lerp(accent, Math.min(1, glowS.x)).multiplyScalar(2.2 + glowS.x);
-    heroG.scale.set(1 + (1 - squash.x) * .5, squash.x + Math.sin(t * 2.1) * .006, 1 + (1 - squash.x) * .5); heroG.rotation.x = lean.x; heroG.position.z = 1.55 - lean.x * -1.2;
+    heroG.scale.set(1 + (1 - squash.x) * .5, squash.x + Math.sin(t * 2.1) * .006, 1 + (1 - squash.x) * .5); if (shot === 'hero') { if (!grab) { yaw += yawV * dt; yawV *= Math.exp(-dt * 2.6); } } heroG.rotation.y = shot === 'hero' ? yaw : 1.45; w.visible = shot !== 'hero'; heroG.rotation.x = lean.x;
+    company(dt); heroG.position.z = 1.55 - lean.x * -1.2;
     shieldM.opacity += (shieldTo - shieldM.opacity) * Math.min(1, dt * 8);
     sun.intensity = LIGHT.sun * (1 - dusk.x * .5) + glowS.x * .5; hemi.intensity = LIGHT.hemi * (1 - dusk.x * .3); warm.intensity = (14 + Math.sin(t * 9) * 1.2 + Math.sin(t * 23) * .8) * (1 - dusk.x * .55) + glowS.x * 12; spell.intensity = 1.2 + (boltT >= 0 ? 6 : 0);
     if (boltT >= 0) { boltT += dt * (calm ? 4 : 2.3); const k = Math.min(1, boltT), a = (1 - k) * (1 - k), b = 2 * k * (1 - k), c = k * k; bolt.position.set(from.x * a + mid.x * b + heart.x * c, from.y * a + mid.y * b + (heart.y) * c, from.z * a + mid.z * b + (heart.z + 1) * c); emit(bolt.position, vv.set(rr(-.4, .4), rr(-.4, .4), rr(-.4, .4)), .5, .04, tmpC.copy(accent).multiplyScalar(1.6)); if (k >= 1) { boltT = -1; bolt.visible = false; onHit?.(); onHit = null; } }
@@ -216,27 +239,34 @@ export function start(canvas, look) {
   document.addEventListener('visibilitychange', () => { if (on) { on = false; if (!document.hidden) api.play(); else paused = true; } else if (paused && !document.hidden) api.play(); }); let paused = false;
 
   const wait = ms => new Promise(f => setTimeout(f, calm ? ms * .4 : ms));
-  // Portraits for the map: the player's own look, dressed for each region.
-  let booth = null; const album = {};
-  function portrait(cls, l) {
-    const key = [cls, l.skin, l.style, l.hair].join(); if (album[key]) return album[key];
-    if (!booth) { const pr = new T.WebGLRenderer({ alpha: true, antialias: true }); pr.setPixelRatio(2); pr.setSize(400, 560, false); pr.toneMapping = T.ACESFilmicToneMapping; const sc = new T.Scene(); sc.environment = envmap(pr, '#c9ccff', '#ffe0b4', '#7a5a68'); const d = new T.DirectionalLight('#ffe0b4', 3); d.position.set(-4, 8, 8); sc.add(d, new T.HemisphereLight('#c9ccff', '#7a5a68', 1.1)); const pc = new T.PerspectiveCamera(17, 400 / 560, .1, 30); pc.position.set(.1, 1.6, 9); pc.lookAt(.06, 1.18, 0); booth = { pr, sc, pc }; }
-    reseed(777); const m = hero2(cls, { skin: SK[l.skin], style: l.style, hair: HAIR[l.hair] }); m.rotation.y = .3; booth.sc.add(m); booth.pr.render(booth.sc, booth.pc); const url = booth.pr.domElement.toDataURL('image/png');
-    booth.sc.remove(m); m.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); return album[key] = url;
+  // Small pictures drawn off screen: the hero on the map, hair choices, and companions.
+  let booth = null; const album = new Map();
+  function shoot(key, make, eye, at, fov, px = 560) {
+    if (album.has(key)) return album.get(key);
+    if (!booth) { const pr = new T.WebGLRenderer({ alpha: true, antialias: true }); pr.setPixelRatio(1); pr.toneMapping = T.ACESFilmicToneMapping; const sc = new T.Scene(); sc.environment = envmap(pr, '#c9ccff', '#ffe0b4', '#7a5a68'); const d = new T.DirectionalLight('#ffe0b4', 3); d.position.set(-4, 8, 8); sc.add(d, new T.HemisphereLight('#c9ccff', '#7a5a68', 1.1)); booth = { pr, sc, pc: new T.PerspectiveCamera(17, 1, .1, 30) }; }
+    const { pr, sc, pc } = booth; pr.setSize(px, px, false); pc.fov = fov; pc.updateProjectionMatrix(); pc.position.set(...eye); pc.lookAt(...at); const m = make(); sc.add(m); pr.render(sc, pc); const url = pr.domElement.toDataURL('image/png');
+    sc.remove(m); m.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); if (album.size > 60) album.delete(album.keys().next().value); album.set(key, url); return url;
   }
+  const model = (c, l) => { reseed(777); return hero2(c, { skin: SK[l.skin], style: l.style, hair: HAIR[l.hair], cape: item(l.cape)?.colors[0] }); };
+  const portrait = (c, l) => shoot(['p', c, l.skin, l.style, l.hair, l.cape, l.pet].join(), () => { const a = G(), m = model(c, l); m.rotation.y = .3; a.add(m); if (l.pet) { const p = pet(l.pet); p.position.set(-.78, PETS[l.pet] * .95, .3); p.rotation.y = .35; p.scale.setScalar(1.1); a.add(p); } return a; }, [.1, 1.6, 9], [-.02, 1.18, 0], 17, 1000);
+  const bust = (c, l) => shoot(['b', c, l.skin, l.style, l.hair].join(), () => { const m = model(c, { ...l, cape: null }); m.rotation.y = .5; return m; }, [0, 2.0, 5], [-.03, 1.93, 0], 9.5, 144);
+  const petPicture = id => shoot('t' + id, () => { const p = pet(id); p.rotation.y = .35; return p; }, [0, .6, 3], [0, .24, 0], 13, 144);
   const api = {
-    portrait, theme,
+    portrait, bust, petPicture, theme,
+    yaw: () => yaw, memory: () => ({ shapes: r.info.memory.geometries, textures: r.info.memory.textures }),
+    turn(d) { yawV = d * 4; },
+    show(colors = ['#ffffff']) { setPose('cast'); joy.v = 6; for (let i = 0; i < 46; i++) { const a = rr(0, 6.28); emit(pp.set(heroG.position.x + Math.cos(a) * .5, rr(.2, 1.9), heroG.position.z + Math.sin(a) * .5), vv.set(Math.cos(a) * rr(.4, 1.4), rr(.6, 2.2), Math.sin(a) * rr(.4, 1.4)), rr(.6, 1.3), rr(.02, .05), tmpC.set(colors[i % colors.length]).multiplyScalar(1.4), 1.4); } setTimeout(() => { if (shot === 'hero') setPose('idle'); }, 750); },
     stats, HAIR, SKIN: SK, dress,
     play() { paused = false; if (on) return; on = true; last = performance.now(); acc = frames = 0; requestAnimationFrame(tick); },
     stop() { on = false; paused = false; },
     draw(n = 1, show = true) { for (let i = 0; i < n; i++) step(1 / 30); if (show) comp.render(); },
     accent(c) { accent.set(c); spell.color.set(c); shieldM.color.set(c); ringM.color.set(c).multiplyScalar(1.3); beam.material.color.set(c); rings.forEach(m => m.material.color.set(c).multiplyScalar(1.4)); },
-    shot(k, cut) { shot = k; frame(); if (cut) { camP.copy(wantP); camL.copy(wantL); } },
+    shot(k, cut) { if (k === 'hero' && shot !== 'hero') { yaw = calm ? .43 : -2.9; yawV = calm ? 0 : 8.66; } shot = k; drag.x = drag.y = 0; if (k === 'hero') { vol.to = 1; setPose('idle'); } frame(); if (cut) { camP.copy(wantP); camL.copy(wantL); } },
     // Show the gas before the change, then make the change. Bars are scaled so both states fit.
     set(c) { const f = k => c ? c[k][0] / c[k][1] : 1; this.gas = f; vol.to = 1 / Math.max(1, f('V')); amt.to = Math.min(40, 24) / Math.max(1, f('n') / 2); temp.to = 1; pre.to = 1; awake = false; beamTo = 0; glowS.to = 0; setPose('idle'); shieldTo = 0; },
     change() { const f = this.gas; vol.to *= f('V'); amt.to = Math.max(4, amt.to * f('n')); temp.to = f('T'); },
     async right(p, big) {
-      setPose('cast'); shieldTo = 0; dusk.to = 0; from.set(wide ? -1.55 : -1.6, 3, 1.75); boltT = 0; bolt.visible = true;
+      setPose('cast'); joy.v = big ? 7 : 4.5; shieldTo = 0; dusk.to = 0; from.set(wide ? -1.55 : -1.6, 3, 1.75); boltT = 0; bolt.visible = true;
       await new Promise(f => { onHit = f; setTimeout(f, 900); });
       if (p) pre.to = p[0] / p[1]; glowS.x = 1; glowS.v = 0; glowS.to = big ? .55 : 0; if (!calm) shake.t = .2;
       rings.slice(0, big ? 3 : 2).forEach((m, i) => { m.userData.t = -i * .13; });

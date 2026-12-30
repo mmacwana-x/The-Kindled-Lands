@@ -6,7 +6,7 @@
 <meta name="claude:search" content="The Kindled Lands is a cozy fantasy RPG for reviewing the Praxis 5436 General Science exam. Tap a region on a storybook map, then answer original chemistry, physics, life science, earth and space, and science teaching questions in a live 3D duel with a stone guardian. A study game, quiz game and low-poly web game with a customizable hero.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Caveat:wght@700&family=Nunito:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
@@ -15,25 +15,39 @@
 
 <main>
 <section class="screen" id="home">
-  <img class="fill" src="img/home.webp" alt="A cloaked hero by a campfire, looking across a village to the mountains at sunset">
-  <div class="title"><h1>The Kindled Lands</h1><p>Praxis 5436 review</p></div>
-  <button class="round big acc" id="begin" aria-label="Start"><svg class="solid"><use href="#play"/></svg></button>
+  <div class="book" aria-hidden="true"><i class="ribbon"></i></div>
+  <div class="nb" id="nb">
+    <h1 style="--ax:722;--ay:52;--ah:0;--bx:390;--by:96;--bh:0">The Kindled Lands</h1>
+    <svg class="line" style="--ax:796;--ay:238;--ah:34;--bx:390;--by:304;--bh:34" viewBox="0 0 430 34" aria-hidden="true"><path d="M8 20C80 6 150 26 222 14S360 8 422 18" stroke-width="5"/><path d="M60 28C140 18 250 30 372 24" stroke-width="3" opacity=".7"/></svg>
+    <div class="map" style="--ax:115;--ay:60;--ah:352;--bx:390;--by:366;--bh:390"><i class="tape"></i><i class="tape two"></i><img src="img/nb/map.webp" alt="A watercolor map of five regions"><b style="left:15%;top:15%">Mole Hills</b><b style="left:60%;top:6%">Crown Joules</b><b style="left:41%;top:60%">Peer View</b><b style="left:9%;top:81%">Gene Pool</b><b style="left:67%;top:84%">Starboard Isles</b></div>
+    <figure class="egg solo" style="--ax:134;--ay:452;--ah:112"><img src="img/nb/volcano.webp" alt=""><figcaption>≈ 1,200 °C</figcaption></figure><figure class="egg solo" style="--ax:278;--ay:452;--ah:112"><img src="img/nb/athanor.webp" alt=""><figcaption>△ = fire</figcaption></figure><figure class="egg" style="--ax:422;--ay:452;--ah:112;--bx:135;--by:1262;--bh:116"><img src="img/nb/coil.webp" alt=""><figcaption>V = IR</figcaption></figure><figure class="egg" style="--ax:566;--ay:452;--ah:112;--bx:305;--by:1262;--bh:116"><img src="img/nb/helix.webp" alt=""><figcaption>A–T, G–C</figcaption></figure>
+    <figure class="egg" style="--ax:134;--ay:628;--ah:112;--bx:645;--by:1262;--bh:116"><img src="img/nb/crystal.webp" alt=""><figcaption>SiO<sub>2</sub></figcaption></figure><figure class="egg solo" style="--ax:278;--ay:628;--ah:112"><img src="img/nb/sprout.webp" alt=""><figcaption>C<sub>6</sub>H<sub>12</sub>O<sub>6</sub></figcaption></figure><figure class="egg solo" style="--ax:422;--ay:628;--ah:112"><img src="img/nb/alembic.webp" alt=""><figcaption>ethanol, 78 °C</figcaption></figure><figure class="egg apple" style="--ax:566;--ay:628;--ah:112;--bx:475;--by:1262;--bh:116"><svg viewBox="0 0 110 120"><path d="M55 36C38 22 12 32 13 62s22 50 34 48c5-1 11-1 16 0 14 3 33-20 34-48S72 22 55 36z" fill="#dc6350" fill-opacity=".82" stroke="#3a2527" stroke-width="3.500" stroke-linejoin="round"/><path d="M27 52c2-8 8-12 14-12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/><path d="M55 36c-1-12 2-20 8-27" fill="none" stroke="#3a2527" stroke-width="4" stroke-linecap="round"/><path d="M62 24c8-14 24-15 34-9-8 12-22 16-34 9z" fill="#86bd62" stroke="#3a2527" stroke-width="3" stroke-linejoin="round"/></svg><figcaption>W = mg</figcaption></figure>
+    <img class="hero" src="img/nb/h_alch.webp" alt="The alchemist, holding a glowing flask staff" style="--ax:1010;--ay:284;--ah:400;--bx:390;--by:800;--bh:416">
+    <figure class="egg" style="--ax:812;--ay:292;--ah:118;--bx:132;--by:808;--bh:130"><img src="img/nb/p_axolotl.webp" alt=""><figcaption>Helix</figcaption></figure><figure class="egg" style="--ax:812;--ay:488;--ah:126;--bx:132;--by:1016;--bh:140"><img src="img/nb/p_mole.webp" alt=""><figcaption>Avogadro</figcaption></figure><figure class="egg" style="--ax:1212;--ay:292;--ah:118;--bx:648;--by:808;--bh:130"><img src="img/nb/p_owl.webp" alt=""><figcaption>Hoot</figcaption></figure>
+    <p class="note" style="--ax:1212;--ay:478;--ah:0;--bx:648;--by:1022;--bh:0;rotate:4deg">PV = nRT</p><p class="note" style="--ax:1212;--ay:530;--ah:0;--bx:648;--by:1092;--bh:0;rotate:-3deg">KE = <span class="f"><i>1</i><i>2</i></span> mv²</p><p class="note" style="--ax:1212;--ay:582;--ah:0;--bx:648;--by:1162;--bh:0;rotate:3deg">λ = v ⁄ f</p><p class="note solo" style="--ax:812;--ay:664;--ah:0;rotate:-3deg">6.02 × 10²³</p>
+    <svg class="moons solo" style="--ax:752;--ay:740;--ah:48" viewBox="0 0 282 48" role="img" aria-label="Moon phases"><g transform="translate(0 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="M24 5a19 19 0 0 0 0 38a26 26 0 0 0 0-38z" fill="#3a2527" opacity=".78"/></g><g transform="translate(58 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="M24 5a19 19 0 0 0 0 38z" fill="#3a2527" opacity=".78"/></g><g transform="translate(116 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="" fill="#3a2527" opacity=".78"/></g><g transform="translate(174 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="M24 5a19 19 0 0 1 0 38z" fill="#3a2527" opacity=".78"/></g><g transform="translate(232 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="M24 5a19 19 0 0 1 0 38a26 26 0 0 1 0-38z" fill="#3a2527" opacity=".78"/></g></svg>
+    <p class="note" style="--ax:1212;--ay:634;--ah:0;--bx:180;--by:1486;--bh:0;rotate:-4deg">E = mc²</p><p class="note tall" style="--ax:0;--ay:0;--ah:0;--bx:606;--by:1486;--bh:0;rotate:3deg">pH = −log[H⁺]</p>
+    <span class="folio solo" style="--ax:350;--ay:800;--ah:0">42</span><span class="folio solo" style="--ax:1010;--ay:800;--ah:0">3.14</span>
+    <button id="begin" aria-label="Start" style="--ax:1144;--ay:690;--ah:136;--bx:390;--by:1428;--bh:150"><svg viewBox="0 0 156 156" aria-hidden="true"><path d="M78 6c16-3 26 8 40 12s26 12 28 27-3 24 1 38-6 28-19 36-22 19-38 22-28-6-43-9-29-11-34-26 1-25-3-40S13 40 25 30 44 17 57 13 68 8 78 6z" fill="#b93a2e"/><path d="M78 6c16-3 26 8 40 12s26 12 28 27" fill="none" stroke="#e8806c" stroke-width="5"/><circle cx="78" cy="76" r="47" fill="#a92f26" stroke="#861f1a" stroke-width="3"/><path transform="translate(43 43) scale(2.750)" d="M9 6.200v11.600c0 .8.900 1.300 1.600.9l9-5.800c.6-.4.6-1.300 0-1.700l-9-5.800C9.900 4.900 9 5.400 9 6.200z" fill="#ffe6cf" stroke="none"/></svg></button>
+  </div>
 </section>
+<script>(()=>{const f=()=>{const t=innerWidth/innerHeight<1.05,n=document.getElementById('nb');document.getElementById('home').classList.toggle('upright',t);const k=Math.min(innerWidth/(t?780:1366),innerHeight/(t?1610:845));n.style.setProperty('--k',k);n.style.setProperty('--s',t?Math.min(1.36,Math.max(1,innerWidth/780/k*.96)):1)};f();addEventListener('resize',f)})()</script>
 
 <section class="screen" id="map" aria-label="Map">
   <div id="land"><img src="img/land.webp" alt="One continent with five regions"><div id="pins"></div></div>
   <img id="guide" alt="">
   <div class="glass card" id="place">
     <svg id="placeIcon"><use/></svg>
-    <div class="words" aria-live="polite"><h2></h2><p></p></div>
+    <div class="words" aria-live="polite"><h2></h2><p></p><span id="finds" role="img"></span></div>
     <button class="round acc" id="enter"><svg><use/></svg></button>
   </div>
 </section>
 
 <section class="screen" id="hero" aria-label="Your hero">
   <div class="glass panel" id="wardrobe">
-    <div class="tabs" role="tablist"><i></i><button role="tab" data-tab="style" aria-label="Hair style"><svg><use href="#comb"/></svg></button><button role="tab" data-tab="hair" aria-label="Hair color"><svg><use href="#drop"/></svg></button><button role="tab" data-tab="skin" aria-label="Skin tone"><svg><use href="#user"/></svg></button></div>
+    <div class="tabs six" role="tablist"><i></i><button role="tab" data-tab="style" aria-label="Hair style"><svg><use href="#comb"/></svg></button><button role="tab" data-tab="hair" aria-label="Hair color"><svg><use href="#drop"/></svg></button><button role="tab" data-tab="skin" aria-label="Skin tone"><svg><use href="#user"/></svg></button><button role="tab" data-tab="cape" aria-label="Capes"><svg><use href="#cape"/></svg></button><button role="tab" data-tab="trail" aria-label="Trails"><svg><use href="#sparkle"/></svg></button><button role="tab" data-tab="pet" aria-label="Companions"><svg><use href="#paw"/></svg></button></div>
     <div class="swatches" id="swatches"></div>
+    <div id="tag" aria-live="polite"></div>
   </div>
   <button class="round acc" id="wear" aria-label="Done"><svg><use href="#check"/></svg></button>
 </section>
@@ -41,7 +55,7 @@
 <section class="screen" id="duel" aria-label="Duel">
   <div class="glass card" id="gas"></div>
   <div id="mark" role="status"></div>
-  <div id="ask"><div class="glass" id="question"></div><div id="note" class="glass" hidden></div><div id="options"></div></div>
+  <div id="ask"><div id="asked"><div class="glass" id="question"></div><button class="round glass" id="hint"><svg><use href="#bulb"/></svg><b>20</b></button></div><div id="note" class="glass" hidden></div><div id="options"></div></div>
 </section>
 
 <section class="screen" id="rest" aria-label="Rest">
@@ -55,6 +69,7 @@
   <ol id="pips" aria-label="Quest progress"></ol>
   <span class="gap"></span>
   <span id="saved" aria-hidden="true"><svg><use href="#saved-i"/></svg></span>
+  <span class="glass" id="sparks" role="status"><svg class="solid"><use href="#spark"/></svg><b>0</b></span>
   <button class="round glass" id="toGuide" aria-label="Study guide"><svg><use href="#book"/></svg></button>
   <button class="round glass" id="toHero" aria-label="Your hero"><svg><use href="#user"/></svg></button>
   <button class="round glass" id="toHelp" aria-label="Help"><svg><use href="#help-i"/></svg></button>
@@ -68,12 +83,17 @@
     <li><svg><use href="#flask"/></svg><span>In gas questions, watch the guardian’s chest. Its height is volume, the dots are the amount of gas, and their speed is temperature.</span></li>
     <li><svg><use href="#check"/></svg><span>The land glows when you are right.</span></li>
     <li><svg><use href="#again"/></svg><span>The land dims when you miss. Try again. That topic returns once more, and the question comes back in a later quest.</span></li>
-    <li><svg><use href="#lantern"/></svg><span>Lanterns fade after 1, 3, and 7 days. Come back to relight them.</span></li>
+    <li><svg><use href="#lantern"/></svg><span>Lanterns fade after 1, 3, and 7 days. Relight one on time or later and sparks are doubled.</span></li>
+    <li><svg class="solid"><use href="#spark"/></svg><span>Right on the first try earns 10 sparks. Right after a miss or a hint earns 5.</span></li>
+    <li><svg><use href="#bulb"/></svg><span>A hint costs 20 sparks and removes wrong answers. That question comes back another day.</span></li>
+    <li><svg><use href="#paw"/></svg><span>Your first quest each day in a region gives a keepsake: a cape, then a trail, then a companion.</span></li>
+    <li><svg><use href="#user"/></svg><span>Drag your hero to turn them around.</span></li>
   </ul>
   <h3>Keyboard and mouse</h3>
   <ul class="rows">
-    <li><kbd>← →</kbd><span>Change region</span></li>
+    <li><kbd>← →</kbd><span>Change region or turn your hero</span></li>
     <li><kbd>1–4</kbd><span>Answer</span></li>
+    <li><kbd>T</kbd><span>Hint</span></li>
     <li><kbd>Enter</kbd><span>Go or continue</span></li>
     <li><kbd>M</kbd><span>Map</span></li>
     <li><kbd>G</kbd><span>Study guide</span></li>

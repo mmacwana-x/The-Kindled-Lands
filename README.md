@@ -16,7 +16,11 @@ The question bank has 244 original questions, plus generated gas law and equatio
 
 ## Play
 
-Tap or click a region. On a keyboard: arrow keys change region, 1–4 answer, Enter continues, M opens the map, G opens the study guide, and H opens help.
+Tap or click a region. On a keyboard: arrow keys change region, 1–4 answer, Enter continues, M opens the map, T uses a hint, G opens the study guide, and H opens help. Drag your hero to turn them around.
+
+## Sparks and keepsakes
+
+Right answers earn sparks, and relighting a lantern on time doubles them. Spend them on hints or in the wardrobe. The first quest each day in a region gives a keepsake: a cape, then a trail, then a companion.
 
 ## Saving
 
@@ -28,6 +32,7 @@ Progress saves in your browser after every answer, including the middle of a que
 - `game.js`: screens, quests, saving, and input
 - `questions.js`, `bank.js`: question generators and the question bank
 - `guide.js`: the study guide
+- `items.js`: capes, trails, companions, and prices
 - `world.js`, `models.js`: the 3D duel, built with three.js from a CDN
 
 There is no build step. To run it locally: `python3 -m http.server`, then open `http://localhost:8000`.
