@@ -31,14 +31,14 @@ const LANDS = [
 // ---------- saved progress
 // Every answer saves by itself: in this browser's storage, and in the player's private record when opened in Claude.
 const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }, DAY = 864e5;
-const KEY = 'kindled', SPARE = 'kindled-spare', FRESH = { at: 0, look: { skin: 1, style: 2, hair: 0 }, sound: true, region: 0, lands: {}, tally: {}, seen: {}, miss: {}, quests: {}, sparks: 0, owned: [], wear: { cape: null, trail: null, pet: null }, got: {} };
+const KEY = 'kindled', SPARE = 'kindled-spare', FRESH = { at: 0, look: { skin: 1, style: 2, hair: 0 }, region: 0, lands: {}, tally: {}, seen: {}, miss: {}, quests: {}, sparks: 0, owned: [], wear: { cape: null, trail: null, pet: null }, got: {} };
 const copy = v => JSON.parse(JSON.stringify(v)), whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // Read a save defensively: any damaged part falls back to a fresh value instead of breaking the game.
 function clean(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null; const s = copy(FRESH);
   if (Number.isFinite(raw.at) && raw.at >= 0) s.at = raw.at;
   for (const k in s.look) if (whole(raw.look?.[k], 4)) s.look[k] = raw.look[k];
-  if (typeof raw.sound === 'boolean') s.sound = raw.sound; if (whole(raw.region, 4)) s.region = raw.region;
+  if (whole(raw.region, 4)) s.region = raw.region;
   const lantern = l => l && whole(l.step, 3) && Number.isFinite(l.due) && l.due >= 0 ? { step: l.step, due: l.due } : null, tallied = t => Array.isArray(t) && whole(t[0], 1e6) && whole(t[1], 1e6) && t[0] <= t[1];
   for (const k in TOPICS) { const l = lantern(raw.lands?.[k]); if (l) s.lands[k] = l; }
   for (const k in ALL) { if (tallied(raw.tally?.[k])) s.tally[k] = [raw.tally[k][0], raw.tally[k][1]]; for (const m of ['seen', 'miss']) if (Array.isArray(raw[m]?.[k])) s[m][k] = [...new Set(raw[m][k].filter(i => whole(i, 500)))]; }
@@ -61,7 +61,7 @@ function keep() {
   if (cloudDoc) { const doc = { at: save.at, json: JSON.stringify(save) }; writing = writing.then(() => cloudDoc.set(doc)).catch(() => {}); }
 }
 // Take in progress from another tab, device, or save code without disturbing a quest being played.
-function adopt(next) { const id = screen() === 'duel' && LANDS[at].id, mine = id && save.quests[id]; save = next; if (id) { if (mine) save.quests[id] = mine; else delete save.quests[id]; } world?.dress(outfit()); drawPins(); drawSound(); drawSparks(); if (screen() !== 'duel') choose(save.region, true); }
+function adopt(next) { const id = screen() === 'duel' && LANDS[at].id, mine = id && save.quests[id]; save = next; if (id) { if (mine) save.quests[id] = mine; else delete save.quests[id]; } world?.dress(outfit()); drawPins(); drawSparks(); if (screen() !== 'duel') choose(save.region, true); }
 addEventListener('storage', e => { if (e.key !== KEY) return; const n = read(KEY); if (n && n.at > save.at) adopt(n); });
 for (const n of ['pagehide', 'visibilitychange']) addEventListener(n, () => { if (save.at && (n === 'pagehide' || document.hidden)) { const n2 = read(KEY); if (!n2 || n2.at <= save.at) store(); } }, true);
 try { navigator.storage?.persist?.().catch(() => {}); } catch {}
@@ -90,12 +90,8 @@ const vaultReady = new Promise(done => { try {
 })();
 // Save codes move progress to another device. The check digits catch a code that was cut short or mistyped.
 const sum = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
-const toCode = () => { const { look, lands, tally, seen, miss, at, sound, sparks, owned, wear, got } = save, t = btoa(JSON.stringify({ look, lands, tally, seen, miss, at, sound, sparks, owned, wear, got })).replace(/=+$/, ''); return `KL1-${t}-${sum(t)}`; };
+const toCode = () => { const { look, lands, tally, seen, miss, at, sparks, owned, wear, got } = save, t = btoa(JSON.stringify({ look, lands, tally, seen, miss, at, sparks, owned, wear, got })).replace(/=+$/, ''); return `KL1-${t}-${sum(t)}`; };
 function fromCode(c) { const m = c.replace(/\s/g, '').match(/^KL1-([A-Za-z0-9+/]+)-([a-z0-9]+)$/); if (!m || sum(m[1]) !== m[2]) return null; try { return clean(JSON.parse(atob(m[1]))); } catch { return null; } }
-
-// ---------- sound
-let ac; const tone = (f, at, len, vol = .12, type = 'sine') => { if (!save.sound) return; try { ac ??= new AudioContext(); if (ac.state === 'suspended') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len); } catch {} };
-const sfx = { tap: () => tone(520, 0, .09, .05), right: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .075, .7, .1, 'triangle')), hint: () => { tone(880, 0, .25, .06); tone(1175, .09, .4, .06); }, buy: () => [659, 880, 1319].forEach((f, i) => tone(f, i * .08, .5, .08, 'triangle')), wrong: () => { tone(247, 0, .3, .1); tone(208, .13, .45, .1); }, win: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .1, 1.3, .1, 'triangle')) };
 
 // ---------- 3D world loads behind the title
 let world = null; const canvas = $('#world');
@@ -112,7 +108,7 @@ function drawSparks() { const b = $('#sparks b'), to = save.sparks; clearInterva
 const picture = i => i.slot === 'pet' ? (() => { const m = new Image(); m.src = world.petPicture(i.id); m.alt = ''; return m; })() : i.slot === 'cape' ? (() => { const d = el('span', 'dye'); d.style.background = i.colors[0]; return d; })() : (() => { const g = icon('sparkle', 'solid'); g.style.color = i.colors[0]; return g; })();
 
 // ---------- map
-const land = $('#land'); LANDS.forEach((l, i) => { const b = el('button', 'pin glass', icon(l.icon)); b.setAttribute('aria-label', l.name + ', ' + l.sub); b.style.left = l.x / 13.66 + '%'; b.style.top = l.y / 10.24 + '%'; b.onclick = () => { sfx.tap(); choose(i); }; $('#pins').append(b); });
+const land = $('#land'); LANDS.forEach((l, i) => { const b = el('button', 'pin glass', icon(l.icon)); b.setAttribute('aria-label', l.name + ', ' + l.sub); b.style.left = l.x / 13.66 + '%'; b.style.top = l.y / 10.24 + '%'; b.onclick = () => { choose(i); }; $('#pins').append(b); });
 const drawPins = () => $$('.pin').forEach((b, i) => { b.setAttribute('aria-pressed', i === at); b.classList.toggle('acc', i === at); b.classList.toggle('glass', i !== at); b.querySelector('.due')?.remove(); if (save.lands[LANDS[i].id]?.due <= today()) { const d = el('span', 'due'); d.title = 'Ready to relight'; b.append(d); } });
 function pan() {
   const W = innerWidth, H = innerHeight, k = Math.max(W / 1366, H / 1024) * (W < 700 ? 1.02 : 1.06), w = 1366 * k, h = 1024 * k, l = LANDS[at], clamp = (v, lo) => Math.min(0, Math.max(lo, v)), wide = W / H > 1.2 && H > 560, fx = wide ? 674 + (l.x - 674) * .3 : l.x, fy = wide ? 470 + (l.y - 470) * .15 : l.y;
@@ -132,7 +128,7 @@ const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout:
 function rehearse(i = 0) { if (i < LANDS.length) idle(() => { if (!['duel', 'hero'].includes(screen())) portrait(LANDS[i].hero); rehearse(i + 1); }); }
 const setEnter = (k, label) => { const b = $('#enter'); b.replaceChildren(icon(k, k === 'play' ? 'solid' : '')); b.setAttribute('aria-label', label); };
 async function enter() {
-  if (busy) return; const l = LANDS[at]; sfx.tap(); 
+  if (busy) return; const l = LANDS[at]; 
   busy = true; const b = $$('.pin')[at].getBoundingClientRect();
   await iris(b.x + b.width / 2, b.y + b.height / 2, async () => { const slow = setTimeout(() => $('#iris').classList.add('slow'), 300), ready = await loading; clearTimeout(slow); $('#iris').classList.remove('slow'); if (!ready) { $('#place p').textContent = 'This device could not start 3D'; return; } world.accent(l.acc); world.theme(l.id, l.hero); world.shot('far', true); begin(true); go('duel'); });
   busy = false;
@@ -165,7 +161,7 @@ function ask(resumed) {
 function drawHint() { const h = $('#hint'), left = Q[pos].options.filter(o => !o.ok && !out.includes(o.label)).length; h.classList.toggle('gone', hinted || missed || left < 2); h.disabled = save.sparks < PRICE.hint; h.setAttribute('aria-label', `Hint, ${PRICE.hint} sparks`); }
 function hint() {
   const h = $('#hint'); if (locked || h.disabled || h.classList.contains('gone')) return; const q = Q[pos], wrong = q.options.filter(o => !o.ok && !out.includes(o.label)).sort(() => Math.random() - .5).slice(0, q.options.length > 3 ? 2 : 1);
-  hinted = true; save.sparks -= PRICE.hint; for (const o of wrong) { out.push(o.label); $$('#options .opt')[q.options.indexOf(o)].disabled = true; } sfx.hint(); clue(q); drawHint(); checkpoint(); drawSparks();
+  hinted = true; save.sparks -= PRICE.hint; for (const o of wrong) { out.push(o.label); $$('#options .opt')[q.options.indexOf(o)].disabled = true; } clue(q); drawHint(); checkpoint(); drawSparks();
 }
 $('#hint').onclick = hint;
 function mark(ok, gain) { const m = $('#mark'); m.className = ''; const f = el('div', 'face ' + (ok ? 'yes' : 'no'), icon(ok ? 'check' : 'close')); f.setAttribute('role', 'img'); f.setAttribute('aria-label', ok ? 'Right' : 'Not yet'); m.replaceChildren(...(ok ? [el('i', 'ring'), el('i', 'ring')] : []), f, ...(gain ? [el('span', 'gain', icon('spark', 'solid'), '+' + gain)] : [])); }
@@ -179,10 +175,10 @@ function clue(q) {
 async function answer(o, b) {
   if (locked) return; locked = true; const q = Q[pos], r = run; $('#ask').classList.add('away');
   if (!o.ok) {
-    if (!missed) { missed = true; record(q, false); } b.disabled = true; out.push(o.label); checkpoint(); sfx.wrong(); mark(false); await world.wrong(); if (r !== run || screen() !== 'duel') return; await unmark(); clue(q); $('#ask').classList.remove('away'); locked = false; return;
+    if (!missed) { missed = true; record(q, false); } b.disabled = true; out.push(o.label); checkpoint(); mark(false); await world.wrong(); if (r !== run || screen() !== 'duel') return; await unmark(); clue(q); $('#ask').classList.remove('away'); locked = false; return;
   }
   const gain = (first[q.kind] === undefined && !missed && !hinted ? PAY.first : PAY.later) * (double ? 2 : 1); if (!missed) record(q, true); save.sparks += gain; earned += gain;
-  const end = pos === Q.length - 1; checkpoint(pos + 1); const fly = world.right(q.change && q.p, end); await wait(430); if (r !== run) return; end ? sfx.win() : sfx.right(); mark(true, gain); drawSparks(); if (q.why) chips(q, q.why.p); drawPips(); await fly; if (r !== run || screen() !== 'duel') return; await unmark();
+  const end = pos === Q.length - 1; checkpoint(pos + 1); const fly = world.right(q.change && q.p, end); await wait(430); if (r !== run) return; mark(true, gain); drawSparks(); if (q.why) chips(q, q.why.p); drawPips(); await fly; if (r !== run || screen() !== 'duel') return; await unmark();
   if (q.why) note(...q.why.parts.map(t => el('span', '', t)), icon('next'), el('b', '', q.why.out + ' ' + q.why.p)); else note(q.note); $('#hint').classList.add('gone');
   const n = el('button', 'opt acc next', icon(end ? 'lantern' : 'next')); n.setAttribute('aria-label', end ? 'Light the lantern' : 'Next'); n.onclick = next; const box = $('#options'); box.className = ''; box.replaceChildren(n); $('#ask').classList.remove('away');
 }
@@ -190,7 +186,7 @@ function record(q, ok) {
   const k = q.kind; if (Number.isInteger(q.id)) { save.seen[k] = [...(save.seen[k] ?? []).filter(i => i !== q.id), q.id]; const m = (save.miss[k] ?? []).filter(i => i !== q.id); save.miss[k] = ok && !hinted ? m : [...m, q.id]; }
   if (first[k] === undefined && ok && hinted) first[k] = 'hint'; else if (first[k] === undefined) { first[k] = ok; const t = save.tally[k] ??= [0, 0]; t[0] += ok; t[1]++; if (!ok) Q.push(make(k, { ...save, miss: {} }, q.id)); } else retried[k] = ok;
 }
-async function next() { if (busy) return; busy = true; sfx.tap(); $('#ask').classList.add('away'); await wait(260); if (screen() !== 'duel') { busy = false; return; } if (pos === Q.length - 1) finish(); else { pos++; ask(); } busy = false; }
+async function next() { if (busy) return; busy = true; $('#ask').classList.add('away'); await wait(260); if (screen() !== 'duel') { busy = false; return; } if (pos === Q.length - 1) finish(); else { pos++; ask(); } busy = false; }
 
 // ---------- rest
 const SAY = {
@@ -201,17 +197,17 @@ const SAY = {
   peer: ['how a theory differs from a law', 'how data can be precise but wrong', 'why experiments need a control', 'why you ask before you correct a student'],
 };
 function prizeRow(i) {
-  const t = el('span', 'sw', picture(i)), b = el('button', 'pill acc', 'Wear'); b.onclick = () => { save.wear[i.slot] = i.id; keep(); sfx.buy(); world.dress(outfit()); b.textContent = 'Wearing'; b.disabled = true; }; t.style.borderRadius = '20px'; t.style.width = t.style.height = '64px'; return el('div', 'prize', t, el('b', '', i.name), b);
+  const t = el('span', 'sw', picture(i)), b = el('button', 'pill acc', 'Wear'); b.onclick = () => { save.wear[i.slot] = i.id; keep(); world.dress(outfit()); b.textContent = 'Wearing'; b.disabled = true; }; t.style.borderRadius = '20px'; t.style.width = t.style.height = '64px'; return el('div', 'prize', t, el('b', '', i.name), b);
 }
 function finish() {
   const good = kinds.filter(k => first[k] === true).length; const land = LANDS[at], step = good >= 5 ? Math.min(3, (save.lands[land.id]?.step ?? 0) + 1) : 1, days = [1, 1, 3, 7][step], say = SAY[land.id]; save.lands[land.id] = { step, due: today() + days * DAY }; delete save.quests[land.id];
   // One keepsake per land per day. Once a land has given all three, it pays sparks instead.
   let prize = null; const fresh = save.got[land.id] !== today(); if (fresh) { save.got[land.id] = today(); prize = finds(land.id).find(i => !save.owned.includes(i.id)); if (prize) save.owned.push(prize.id); else { save.sparks += PAY.full; earned += PAY.full; } } keep(); drawSparks(); $('#rest .fill').src = `img/${land.art}.webp`;
   const lamps = el('div', 'lamps', ...kinds.map((k, i) => { const s = icon('lantern', lit(k) ? 'lit' : ''); s.style.setProperty('--i', i); return s; })); lamps.setAttribute('role', 'img'); lamps.setAttribute('aria-label', kinds.filter(lit).length + ' of 6 lanterns lit');
-  const again = el('button', 'round glass', icon('again')); again.setAttribute('aria-label', 'Play again'); again.onclick = () => { sfx.tap(); world.shot('far', true); begin(); go('duel'); }; const map = el('button', 'round acc', icon('map-i')); map.id = 'done'; map.setAttribute('aria-label', 'Back to the map'); map.onclick = toMap;
+  const again = el('button', 'round glass', icon('again')); again.setAttribute('aria-label', 'Play again'); again.onclick = () => { world.shot('far', true); begin(); go('duel'); }; const map = el('button', 'round acc', icon('map-i')); map.id = 'done'; map.setAttribute('aria-label', 'Back to the map'); map.onclick = toMap;
   $('#result').replaceChildren(el('h2', '', `${good} of 6 on the first try`), lamps, el('div', 'pay', icon('spark', 'solid'), `+${earned}${double ? ' doubled' : ''}`), ...(prize ? [prizeRow(prize)] : []), el('p', '', 'Say it out loud: ' + say[Math.floor(Math.random() * say.length)] + '.'), el('p', '', days === 1 ? 'Relight tomorrow' : `Relight in ${days} days`), el('div', 'pair', again, map)); go('rest');
 }
-const toMap = () => { sfx.tap(); if (trying) { trying = null; world.dress(outfit()); } run++; busy = false; shut(); go('map'); choose(at, true); rehearse(); };
+const toMap = () => { if (trying) { trying = null; world.dress(outfit()); } run++; busy = false; shut(); go('map'); choose(at, true); rehearse(); };
 
 // ---------- hero: looks are free, everything else is found or bought. Tapping a locked item tries it on.
 let tab = 'style', trying = null; const TABS = ['style', 'hair', 'skin', ...SLOTS];
@@ -221,33 +217,31 @@ function drawHero() {
   if (!shop) return box.replaceChildren(...[0, 1, 2, 3, 4].map(i => {
     const b = el('button', 'sw'); if (tab === 'style') { const m = new Image(); m.alt = ''; m.style.opacity = 0; setTimeout(() => { if (m.isConnected) { m.src = world.bust(l.hero, { ...save.look, style: i }); m.style.opacity = 1; } }, 480 + i * 70); b.append(m); } else b.style.background = (tab === 'hair' ? world.HAIR : world.SKIN)[i];
     b.setAttribute('aria-label', { style: 'Hair style ', hair: 'Hair color ', skin: 'Skin tone ' }[tab] + (i + 1)); b.setAttribute('aria-pressed', save.look[tab] === i); b.style.animationDelay = i * 40 + 'ms';
-    b.onclick = () => { sfx.tap(); save.look = { ...save.look, [tab]: i }; keep(); world.dress(outfit()); world.show(tab === 'skin' ? undefined : [world.HAIR[save.look.hair], '#ffffff']); press($$('#swatches .sw'), i); }; return b;
+    b.onclick = () => { save.look = { ...save.look, [tab]: i }; keep(); world.dress(outfit()); world.show(tab === 'skin' ? undefined : [world.HAIR[save.look.hair], '#ffffff']); press($$('#swatches .sw'), i); }; return b;
   }));
   const list = [null, ...ITEMS.filter(i => i.slot === tab)];
   box.replaceChildren(...list.map((i, n) => {
     const own = !i || save.owned.includes(i.id), b = el('button', 'sw' + (own ? '' : ' locked'), i ? picture(i) : icon('none')); if (!own) b.append(el('span', 'lock', icon(i.price ? 'spark' : LANDS.find(l => l.id === i.land).icon, i.price ? 'solid' : '')));
     b.setAttribute('aria-label', i ? i.name + (own ? '' : i.price ? `, ${i.price} sparks` : ', locked') : 'None'); b.setAttribute('aria-pressed', (i?.id ?? null) === save.wear[tab]); b.style.animationDelay = n * 30 + 'ms';
-    b.onclick = () => { sfx.tap(); if (own) { save.wear = { ...save.wear, [tab]: i?.id ?? null }; keep(); trying = null; } else trying = i; world.dress({ ...outfit(), [tab]: i?.id ?? null }); if (i) world.show(i.colors ?? ['#ffe08a', '#ffffff']); press($$('#swatches .sw'), n); drawTag(i); }; return b;
+    b.onclick = () => { if (own) { save.wear = { ...save.wear, [tab]: i?.id ?? null }; keep(); trying = null; } else trying = i; world.dress({ ...outfit(), [tab]: i?.id ?? null }); if (i) world.show(i.colors ?? ['#ffe08a', '#ffffff']); press($$('#swatches .sw'), n); drawTag(i); }; return b;
   }));
 }
 function drawTag(i = SLOTS.includes(tab) ? item(save.wear[tab]) : null) {
   const t = $('#tag'); if (!SLOTS.includes(tab)) return t.replaceChildren(); if (!i) return t.replaceChildren(el('span', '', { cape: 'The region’s own cape', trail: 'No trail', pet: 'No companion' }[tab])); const own = save.owned.includes(i.id), land = LANDS.find(l => l.id === i.land), n = land ? finds(land.id).indexOf(i) + 1 : 0;
   const s = el('span', '', i.name); if (!own && land) s.append(el('small', '', `Keepsake ${n} of 3 in ${land.name}`)); if (!own && i.price && save.sparks < i.price) s.append(el('small', '', `${i.price - save.sparks} more sparks`)); t.replaceChildren(s);
-  if (!own && i.price) { const b = el('button', 'pill acc', icon('spark', 'solid'), String(i.price)); b.setAttribute('aria-label', `Buy for ${i.price} sparks`); b.disabled = save.sparks < i.price; b.onclick = () => { if (save.sparks < i.price || save.owned.includes(i.id)) return; save.sparks -= i.price; save.owned.push(i.id); save.wear = { ...save.wear, [i.slot]: i.id }; keep(); drawSparks(); sfx.buy(); world.show(i.colors ?? ['#ffe08a', '#ffffff']); drawHero(); }; t.append(b); }
+  if (!own && i.price) { const b = el('button', 'pill acc', icon('spark', 'solid'), String(i.price)); b.setAttribute('aria-label', `Buy for ${i.price} sparks`); b.disabled = save.sparks < i.price; b.onclick = () => { if (save.sparks < i.price || save.owned.includes(i.id)) return; save.sparks -= i.price; save.owned.push(i.id); save.wear = { ...save.wear, [i.slot]: i.id }; keep(); drawSparks(); world.show(i.colors ?? ['#ffe08a', '#ffffff']); drawHero(); }; t.append(b); }
 }
-$$('#wardrobe .tabs button').forEach(b => b.onclick = () => { sfx.tap(); if (trying) world.dress(outfit()); tab = b.dataset.tab; drawHero(); });
-$('#toHero').onclick = async () => { if (busy) return; sfx.tap(); busy = true; if (await loading) { const l = LANDS[at]; world.accent(l.acc); world.theme(l.id, l.hero); world.set(null); world.shot('hero', true); drawHero(); go('hero'); } busy = false; };
+$$('#wardrobe .tabs button').forEach(b => b.onclick = () => { if (trying) world.dress(outfit()); tab = b.dataset.tab; drawHero(); });
+$('#toHero').onclick = async () => { if (busy) return; busy = true; if (await loading) { const l = LANDS[at]; world.accent(l.acc); world.theme(l.id, l.hero); world.set(null); world.shot('hero', true); drawHero(); go('hero'); } busy = false; };
 $('#wear').onclick = toMap;
 
 // ---------- help
-const drawSound = () => { const b = $('#sound'); b.textContent = save.sound ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', save.sound); };
 const say = t => { $('#codeSay').textContent = t; replay($('#codeSay'), 'swap'); };
-$('#copyCode').onclick = async () => { sfx.tap(); const c = toCode(), f = $('#code'); f.value = c; try { await navigator.clipboard.writeText(c); say('Code copied.'); } catch { f.focus(); f.select(); say('Select the code and copy it.'); } };
+$('#copyCode').onclick = async () => { const c = toCode(), f = $('#code'); f.value = c; try { await navigator.clipboard.writeText(c); say('Code copied.'); } catch { f.focus(); f.select(); say('Select the code and copy it.'); } };
 let before = null;
-$('#loadCode').onclick = () => { sfx.tap(); const b = $('#loadCode'); if (before) { adopt(before); before = null; keep(); b.textContent = 'Load code'; drawRecord(); return say('Your earlier progress is back.'); } const n = fromCode($('#code').value); if (!n) return say('That code is incomplete. Copy it again.'); before = copy(save); n.region = save.region; adopt(n); keep(); drawRecord(); b.textContent = 'Undo'; $('#code').value = ''; say('Progress loaded.'); };
-$('#sound').onclick = () => { save.sound = !save.sound; keep(); drawSound(); sfx.tap(); };
+$('#loadCode').onclick = () => { const b = $('#loadCode'); if (before) { adopt(before); before = null; keep(); b.textContent = 'Load code'; drawRecord(); return say('Your earlier progress is back.'); } const n = fromCode($('#code').value); if (!n) return say('That code is incomplete. Copy it again.'); before = copy(save); n.region = save.region; adopt(n); keep(); drawRecord(); b.textContent = 'Undo'; $('#code').value = ''; say('Progress loaded.'); };
 function drawRecord() { $('#record').replaceChildren(...Object.keys(TOPICS[LANDS[at].id]).map(k => { const [a, n] = save.tally[k] ?? [0, 0], i = el('i'); i.style.setProperty('--w', (n ? a / n * 100 : 0) + '%'); return el('div', 'bar', el('span', '', ALL[k]), i, el('b', '', n ? `${a} of ${n}` : '–')); })); $('#saveState').textContent = canSave ? 'Your progress saves by itself in this browser after every answer.' : 'This browser is blocking saves. Turn off Private Browsing, or keep a save code.'; }
-function openHelp() { sfx.tap(); if (!save.at) store(); before = null; $('#loadCode').textContent = 'Load code'; $('#code').value = ''; $('#codeSay').textContent = ''; drawRecord(); $('#recordT').textContent = LANDS[at].name + ': right on the first try'; $('#help').classList.remove('out'); $('#help').showModal(); }
+function openHelp() { if (!save.at) store(); before = null; $('#loadCode').textContent = 'Load code'; $('#code').value = ''; $('#codeSay').textContent = ''; drawRecord(); $('#recordT').textContent = LANDS[at].name + ': right on the first try'; $('#help').classList.remove('out'); $('#help').showModal(); }
 const shut = () => { const h = $('dialog[open]'); if (!h) return; h.classList.add('out'); setTimeout(() => { h.close(); h.classList.remove('out'); }, 260); };
 $('#toHelp').onclick = openHelp; $$('.shut').forEach(b => b.onclick = shut); $$('dialog').forEach(d => { d.addEventListener('cancel', e => { e.preventDefault(); shut(); }); d.addEventListener('click', e => { if (e.target === d && e.clientX < d.getBoundingClientRect().left) shut(); }); });
 
@@ -257,23 +251,23 @@ function drawGuide(i) {
   page = i; const l = LANDS[i], g = $('#study'); g.style.setProperty('--acc', l.acc); g.style.setProperty('--ink', l.ink); g.style.setProperty('--at', i); $$('#shelf button').forEach((b, j) => b.setAttribute('aria-selected', i === j)); $('#studyT').textContent = l.sub;
   $('#sheet').innerHTML = GUIDE[l.id].map(([t, rows]) => (t === l.sub ? '' : `<h3>${t}</h3>`) + rows.map(([n, eq, sym, why, trap]) => `<details><summary><span>${tidy(n)}</span><b>${tidy(eq)}</b></summary>${sym ? `<p class="sym">${tidy(sym)}</p>` : ''}<p>${tidy(why)}</p><p>${tidy(trap)}</p></details>`).join('')).join(''); replay($('#sheet'), 'swap'); g.scrollTop = 0;
 }
-$('#shelf').append(...LANDS.map((l, i) => { const b = el('button', '', icon(l.icon)); b.setAttribute('role', 'tab'); b.setAttribute('aria-label', l.sub); b.onclick = () => { sfx.tap(); drawGuide(i); }; return b; }));
-const openGuide = () => { sfx.tap(); drawGuide(at); $('#study').classList.remove('out'); $('#study').showModal(); };
+$('#shelf').append(...LANDS.map((l, i) => { const b = el('button', '', icon(l.icon)); b.setAttribute('role', 'tab'); b.setAttribute('aria-label', l.sub); b.onclick = () => { drawGuide(i); }; return b; }));
+const openGuide = () => { drawGuide(at); $('#study').classList.remove('out'); $('#study').showModal(); };
 $('#toGuide').onclick = openGuide;
 
 // ---------- the notebook: tap a drawing and it answers back
-$$('.egg').forEach((e, i) => e.addEventListener('click', () => { replay(e, e.classList.contains('apple') ? 'fall' : 'wiggle'); tone([523, 587, 659, 784, 880][i % 5], 0, .3, .06, 'triangle'); }));
+$$('.egg').forEach((e, i) => e.addEventListener('click', () => { replay(e, e.classList.contains('apple') ? 'fall' : 'wiggle'); }));
 
 // ---------- input
-$('#begin').onclick = async () => { sfx.tap(); await Promise.race([vaultReady, wait(800)]); go('map'); choose(save.region); }; $('#enter').onclick = enter; $('#toMap').onclick = toMap;
+$('#begin').onclick = async () => { await Promise.race([vaultReady, wait(800)]); go('map'); choose(save.region); }; $('#enter').onclick = enter; $('#toMap').onclick = toMap;
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (e.metaKey || e.ctrlKey || e.altKey) return; const s = screen(), k = e.key.toLowerCase(); if ($('dialog[open]')) { if (k === ($('#help').open ? 'h' : 'g')) shut(); return; }
   if (k === 'h') return openHelp(); if (k === 'g' && s !== 'duel') return openGuide(); if (k === 'm' && s !== 'home') return toMap();
-  if (s === 'map' && (k === 'arrowright' || k === 'arrowleft')) { sfx.tap(); return choose(at + (k === 'arrowright' ? 1 : -1)); }
+  if (s === 'map' && (k === 'arrowright' || k === 'arrowleft')) { return choose(at + (k === 'arrowright' ? 1 : -1)); }
   if (s === 'hero' && (k === 'arrowright' || k === 'arrowleft')) return world.turn(k === 'arrowright' ? 1 : -1);
   if (k === 't' && s === 'duel' && !$('#ask').classList.contains('away')) return hint();
   if (s === 'duel' && !$('#ask').classList.contains('away')) { const b = $$('#options .opt')[+k - 1]; if (b && !b.disabled) return b.click(); }
   if (k === 'enter' && document.activeElement?.tagName !== 'BUTTON') ({ home: () => $('#begin').click(), map: enter, hero: toMap, rest: () => $('#done')?.click(), duel: () => $('.next')?.click() })[s]?.();
 });
-$('#iris').append(icon('lantern')); addEventListener('resize', pan); drawSound(); drawSparks(); choose(save.region, true);
+$('#iris').append(icon('lantern')); addEventListener('resize', pan); drawSparks(); choose(save.region, true);

@@ -185,7 +185,6 @@ dialog h3{margin:calc(var(--s)*4) 0 calc(var(--s)*2)}
 kbd{font:inherit;font-weight:800;color:var(--acc)}
 .bar{display:grid;grid-template-columns:128px 1fr 56px;align-items:center;gap:calc(var(--s)*2);height:32px}.bar i{height:8px;border-radius:4px;background:linear-gradient(var(--acc),var(--acc)) 0/var(--w) 100% no-repeat rgba(255,255,255,.2)}.bar b{text-align:right}
 #help p{margin-bottom:calc(var(--s)*2)}#code{width:100%;height:var(--tap);border:0;border-radius:28px;padding:0 var(--edge);font:inherit;color:#fff;background:rgba(255,255,255,.14);user-select:text;-webkit-user-select:text}#code::placeholder{color:#cfc4e8}.two{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--s)*2);margin:calc(var(--s)*2) 0}#codeSay{min-height:24px;margin:0;color:var(--acc)}
-#sound{margin-top:calc(var(--s)*4);width:100%}
 
 @media(max-width:700px){
   :root{--edge:16px}
