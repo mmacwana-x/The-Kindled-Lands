@@ -14,7 +14,9 @@ const POSE = {
   idle: { wind: -.4 },
   guard: { wind: -.8, aR: [[-1.05, .15], -1.1], aL: [[-.85, .05], -1.2], sr: [.35, 0, -.6], grip: 1.15, leg: [[.28, .1], [-.2, .08]] },
   cast: { wind: -1.0, aR: [[-2.75, .25], -.1], aL: [[.35, .75], -.5], sr: [.12, 0, -.3], grip: .95, leg: [[.3, .1], [-.25, .1]] },
+  cheer: { wind: -.7, happy: true, aR: [[-2.7, .42], -.15], aL: [[-2.7, .55], -.2], sr: [.1, 0, -.42], grip: .95, leg: [[.16, .2], [-.12, .2]] },
 };
+const HOP = 1.25; // seconds from one celebration jump to the next
 const FLOOR = .6, FULL = 1.92, MAXN = 60;
 const spring = (o, dt, k = 120, d = 15) => { o.v += ((o.to - o.x) * k - o.v * d) * dt; o.x += o.v * dt; return o.x; };
 const sp = x => ({ x, v: 0, to: x });
@@ -159,7 +161,13 @@ export function start(canvas, look) {
   let ratio = Math.min(devicePixelRatio || 1, 2), wide = true, W = 0, H = 0;
   function frame() {
     const a = W / H; wide = a > 1.05; const far = wide ? Math.max(1, 1.42 / a) : 1;
-    if (shot === 'hero') { const l = wide; wantP.set(l ? .05 : -.75, 1.75, l ? 5.9 : 8.6); wantL.set(l ? -1.2 : -1.95, l ? 1.14 : .62, 1.55); }
+    if (shot === 'joy') { // keep the jump clear of the results card on every screen shape
+      if (wide && H < 560) { wantP.set(2.3, 1.9, 8.2); wantL.set(1.25, 1.3, 1.55); }
+      else if (wide) { wantP.set(.05, 1.9, 7.4); wantL.set(-1.0, 1.4, 1.55); }
+      else if (a < .62) { wantP.set(-.75, 1.7, 17); wantL.set(-2.05, -1.05, 1.55); }
+      else { wantP.set(-.75, 1.9, 12.4); wantL.set(-1.95, .25, 1.55); }
+    }
+    else if (shot === 'hero') { const l = wide; wantP.set(l ? .05 : -.75, 1.75, l ? 5.9 : 8.6); wantL.set(l ? -1.2 : -1.95, l ? 1.14 : .62, 1.55); }
     else if (shot === 'far') { wantP.set(-5, 6.5, 17); wantL.set(0, 2.4, 0); }
     else if (wide) { wantP.set(-.15, 2.5, 11.6 * far); wantL.set(-.05, 1.22, 0); }
     else { const k = Math.max(1, .52 / a); wantP.set(-4.1 * k, 3.8, 11.6 * k); wantL.set(-.22, .95, .2); }
@@ -168,17 +176,30 @@ export function start(canvas, look) {
   size(); new ResizeObserver(size).observe(canvas); camP.copy(wantP); camL.copy(wantL);
   let grab = null;
   canvas.addEventListener('pointerdown', e => { grab = [e.clientX, e.clientY, drag.x, drag.y, yaw]; yawV = 0; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (!grab) return; if (shot === 'hero') { const to = grab[4] + (e.clientX - grab[0]) / 110; yawV = Math.max(-9, Math.min(9, (to - yaw) * 26)); yaw = to; return; } drag.x = Math.max(-.7, Math.min(.7, grab[2] - (e.clientX - grab[0]) / W * 1.8)); drag.y = Math.max(-.12, Math.min(.4, grab[3] + (e.clientY - grab[1]) / H)); });
+  canvas.addEventListener('pointermove', e => { if (!grab) return; if (stage()) { const to = grab[4] + (e.clientX - grab[0]) / 110; yawV = Math.max(-9, Math.min(9, (to - yaw) * 26)); yaw = to; return; } drag.x = Math.max(-.7, Math.min(.7, grab[2] - (e.clientX - grab[0]) / W * 1.8)); drag.y = Math.max(-.12, Math.min(.4, grab[3] + (e.clientY - grab[1]) / H)); });
   for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { grab = null; });
 
   // ---------- loop
   const o = new T.Object3D(); let on = false, last = 0, t = 0, slow = 0, frames = 0, acc = 0, spin = 0; const stats = { fps: 0, ratio };
+  // End of a quest: the hero jumps for joy, spinning on every third jump, while the companion hops in between.
+  const stage = () => shot === 'hero' || shot === 'joy', leap = s => { if (calm || s < 0) return 0; const u = (s % HOP) / HOP; return u < .18 || u > .74 ? 0 : 4 * ((u - .18) / .56) * (1 - (u - .18) / .56); };
+  let joyT = 0, landed = 0; const PAPER = ['#ffffff', '#ffd873', '#ff9fbc', '#8fd8ff', '#a5dd7c'];
+  function party(dt) {
+    joyT += dt; const n = Math.floor(joyT / HOP), u = joyT % HOP / HOP, up = leap(joyT); heroG.position.y = .06 + up * .62;
+    if (!calm) {
+      const bend = u < .18 ? Math.sin(u / .18 * Math.PI) * .13 : u > .74 ? Math.sin((u - .74) / .26 * Math.PI) * .1 : -up * .05; heroG.scale.set(1 + bend * .5, 1 - bend, 1 + bend * .5);
+      if (n % 3 === 2 && up > 0) heroG.rotation.y = yaw + ss((u - .18) / .56) * 6.2832; heroG.rotation.z = up ? Math.sin(joyT * 5) * .04 : 0;
+      if (u > .74 && landed <= n) { landed = n + 1; for (let i = 0; i < 12; i++) { const a = rr(0, 6.28); emit(pp.set(heroG.position.x + Math.cos(a) * .3, .12, heroG.position.z + Math.sin(a) * .3), vv.set(Math.cos(a) * 1.3, .5, Math.sin(a) * 1.3), .55, rr(.016, .034), tmpC.copy(accent).multiplyScalar(1.3), 1.5); } }
+      for (paper += dt * (joyT < 4 ? 34 : 9); paper >= 1; paper--) emit(pp.set(heroG.position.x + rr(-1.9, 2.3), rr(3, 3.9), heroG.position.z + rr(-1.4, 1)), vv.set(rr(-.4, .4), rr(-.5, -.1), rr(-.3, .3)), 2.7, rr(.03, .055), i3() ? tmpC.set(PAPER[Math.floor(R() * PAPER.length)]) : tmpC.copy(accent), .32);
+    }
+  }
+  let paper = 0; const i3 = () => R() < .7, ss = x => { const v = Math.max(0, Math.min(1, x)); return v * v * (3 - 2 * v); };
   // The companion hops or floats beside the hero, cheers on a right answer, and droops on a miss.
   function company(dt) {
     spring(joy, dt, 90, 7);
     if (friend) {
-      const side = wide || shot === 'hero', x = shot === 'hero' && !wide ? -2.72 : side ? -2.95 : -1.12, z = side ? 1.75 : 2.35, fly = friend.userData.fly, b = friend.userData.body, hop = fly ? Math.sin(t * 1.9) * .06 : Math.abs(Math.sin(t * 2.3)) * .035;
-      friend.position.set(x, .06 + (side ? fly : fly * .8) + hop + Math.max(0, joy.x) * .4, z); friend.rotation.y = shot === 'hero' ? .4 : .75; friend.rotation.z = fly ? Math.sin(t * 1.2) * .06 : 0;
+      const side = wide || stage(), x = stage() && !wide ? -2.72 : side ? -2.95 : -1.12, z = side ? 1.75 : 2.35, fly = friend.userData.fly, b = friend.userData.body, hop = fly ? Math.sin(t * 1.9) * .06 : Math.abs(Math.sin(t * 2.3)) * .035;
+      friend.position.set(x, .06 + (side ? fly : fly * .8) + hop + Math.max(0, joy.x) * .4 + (shot === 'joy' ? leap(joyT - HOP / 2) * .34 : 0), z); friend.rotation.y = stage() ? .4 : .75; friend.rotation.z = fly ? Math.sin(t * 1.2) * .06 : 0;
       b.scale.set(1 + Math.max(0, dusk.x) * .06, 1 - Math.max(0, dusk.x) * .16 + Math.sin(t * 4.6) * .012, 1); b.rotation.y = joy.x * 2.2;
       b.children.forEach(m => { if (m.name) m.rotation.z = (m.name === 'wl' ? -1 : 1) * (.25 + Math.sin(t * (joy.x > .1 ? 22 : 9)) * .22); });
     }
@@ -210,7 +231,7 @@ export function start(canvas, look) {
     h.rotation.x = .06 + Math.sin(t * 1.1) * .018 + dusk.x * .05; h.rotation.y = Math.sin(t * .5) * .05; h.position.y = 3.26 + Math.sin(t * 1.4) * .018;
     const blink = (t % 4.2) < .13 ? .15 : 1; for (const e of eyes) e.scale.y = blink * (awake ? 1.35 : 1);
     eyeM.color.set('#ffd873').lerp(accent, Math.min(1, glowS.x)).multiplyScalar(2.2 + glowS.x);
-    heroG.scale.set(1 + (1 - squash.x) * .5, squash.x + Math.sin(t * 2.1) * .006, 1 + (1 - squash.x) * .5); if (shot === 'hero') { if (!grab) { yaw += yawV * dt; yawV *= Math.exp(-dt * 2.6); } } heroG.rotation.y = shot === 'hero' ? yaw : 1.45; w.visible = shot !== 'hero'; heroG.rotation.x = lean.x;
+    heroG.scale.set(1 + (1 - squash.x) * .5, squash.x + Math.sin(t * 2.1) * .006, 1 + (1 - squash.x) * .5); if (stage()) { if (!grab) { yaw += yawV * dt; yawV *= Math.exp(-dt * 2.6); } } heroG.rotation.y = stage() ? yaw : 1.45; w.visible = !stage(); if (shot === 'joy') party(dt); else heroG.position.y = .06; heroG.rotation.x = lean.x;
     company(dt); heroG.position.z = 1.55 - lean.x * -1.2;
     shieldM.opacity += (shieldTo - shieldM.opacity) * Math.min(1, dt * 8);
     sun.intensity = LIGHT.sun * (1 - dusk.x * .5) + glowS.x * .5; hemi.intensity = LIGHT.hemi * (1 - dusk.x * .3); warm.intensity = (14 + Math.sin(t * 9) * 1.2 + Math.sin(t * 23) * .8) * (1 - dusk.x * .55) + glowS.x * 12; spell.intensity = 1.2 + (boltT >= 0 ? 6 : 0);
@@ -261,7 +282,7 @@ export function start(canvas, look) {
     stop() { on = false; paused = false; },
     draw(n = 1, show = true) { for (let i = 0; i < n; i++) step(1 / 30); if (show) comp.render(); },
     accent(c) { accent.set(c); spell.color.set(c); shieldM.color.set(c); ringM.color.set(c).multiplyScalar(1.3); beam.material.color.set(c); rings.forEach(m => m.material.color.set(c).multiplyScalar(1.4)); },
-    shot(k, cut) { if (k === 'hero' && shot !== 'hero') { yaw = calm ? .43 : -2.9; yawV = calm ? 0 : 8.66; } shot = k; drag.x = drag.y = 0; if (k === 'hero') { vol.to = 1; setPose('idle'); } frame(); if (cut) { camP.copy(wantP); camL.copy(wantL); } },
+    shot(k, cut) { if (k === 'hero' && shot !== 'hero') { yaw = calm ? .43 : -2.9; yawV = calm ? 0 : 8.66; } if (k === 'joy') { yaw = .43; yawV = 0; joyT = 0; landed = 0; awake = false; beamTo = 0; glowS.to = 0; dusk.to = 0; shieldTo = 0; setPose('cheer'); } heroG.rotation.z = 0; shot = k; drag.x = drag.y = 0; if (k === 'hero') { vol.to = 1; setPose('idle'); } frame(); if (cut) { camP.copy(wantP); camL.copy(wantL); } },
     // Show the gas before the change, then make the change. Bars are scaled so both states fit.
     set(c) { const f = k => c ? c[k][0] / c[k][1] : 1; this.gas = f; vol.to = 1 / Math.max(1, f('V')); amt.to = Math.min(40, 24) / Math.max(1, f('n') / 2); temp.to = 1; pre.to = 1; awake = false; beamTo = 0; glowS.to = 0; setPose('idle'); shieldTo = 0; },
     change() { const f = this.gas; vol.to *= f('V'); amt.to = Math.max(4, amt.to * f('n')); temp.to = f('T'); },

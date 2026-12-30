@@ -21,11 +21,11 @@ const icon = (k, cls) => { const s = document.createElementNS(NS, 'svg'), p = do
 
 // ---------- regions: each pun names what the land tests, and each color comes from its hero
 const LANDS = [
-  { id: 'mole', name: 'Mole Hills', sub: 'Chemistry', hero: 'alch', acc: '#ffa566', ink: '#33170b', icon: 'flask', art: 'ath', x: 262, y: 352 },
-  { id: 'joule', name: 'Crown Joules', sub: 'Physics', hero: 'storm', acc: '#86bcff', ink: '#0c2144', icon: 'bolt', art: 'storm', x: 946, y: 276 },
-  { id: 'peer', name: 'Peer View', sub: 'Science practices and teaching', hero: 'lens', acc: '#ffd98f', ink: '#3a2708', icon: 'lens', art: 'rest', x: 642, y: 560 },
-  { id: 'gene', name: 'Gene Pool', sub: 'Life science', hero: 'green', acc: '#a5dd7c', ink: '#16300c', icon: 'leaf', art: 'root', x: 196, y: 680 },
-  { id: 'star', name: 'Starboard Isles', sub: 'Earth and space science', hero: 'way', acc: '#bdb0ff', ink: '#1e1650', icon: 'compass', art: 'sky', x: 1086, y: 690 },
+  { id: 'mole', name: 'Mole Hills', sub: 'Chemistry', hero: 'alch', acc: '#ffa566', ink: '#33170b', icon: 'flask', x: 262, y: 352 },
+  { id: 'joule', name: 'Crown Joules', sub: 'Physics', hero: 'storm', acc: '#86bcff', ink: '#0c2144', icon: 'bolt', x: 946, y: 276 },
+  { id: 'peer', name: 'Peer View', sub: 'Science practices and teaching', hero: 'lens', acc: '#ffd98f', ink: '#3a2708', icon: 'lens', x: 642, y: 560 },
+  { id: 'gene', name: 'Gene Pool', sub: 'Life science', hero: 'green', acc: '#a5dd7c', ink: '#16300c', icon: 'leaf', x: 196, y: 680 },
+  { id: 'star', name: 'Starboard Isles', sub: 'Earth and space science', hero: 'way', acc: '#bdb0ff', ink: '#1e1650', icon: 'compass', x: 1086, y: 690 },
 ];
 
 // ---------- saved progress
@@ -99,7 +99,8 @@ const loading = import('./world.js').then(async m => { await document.fonts?.rea
 
 // ---------- screens
 let at = 0, busy = false; const screen = () => document.body.dataset.screen;
-const go = s => { document.body.dataset.screen = s; if (s === 'duel' || s === 'hero') world?.play(); else setTimeout(() => { if (!['duel', 'hero'].includes(screen())) world?.stop(); }, 450); };
+const LIVE = ['duel', 'hero', 'rest']; // screens drawn by the 3D world
+const go = s => { document.body.dataset.screen = s; if (LIVE.includes(s)) world?.play(); else setTimeout(() => { if (!LIVE.includes(screen())) world?.stop(); }, 450); };
 async function iris(x, y, during) { const i = $('#iris'); i.style.setProperty('--ix', x + 'px'); i.style.setProperty('--iy', y + 'px'); await wait(20); i.classList.add('shut'); await wait(520); await during(); i.style.setProperty('--ix', '50%'); i.style.setProperty('--iy', '45%'); await wait(80); i.classList.remove('shut'); }
 
 // ---------- sparks: one currency, earned only by answering
@@ -125,7 +126,7 @@ const portrait = cls => { try { return world.portrait(cls, outfit()); } catch { 
 async function guide(step) { const g = $('#guide'), l = LANDS[at], im = new Image(); im.src = world ? portrait(l.hero) : `img/h_${l.hero}.webp`; try { await im.decode(); } catch {} if (LANDS[at] !== l || g.src === im.src) return; g.src = im.src; if (step) replay(g, 'in'); }
 // Draw the other portraits while nothing is moving, so changing regions never stalls.
 const idle = window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(f, 250);
-function rehearse(i = 0) { if (i < LANDS.length) idle(() => { if (!['duel', 'hero'].includes(screen())) portrait(LANDS[i].hero); rehearse(i + 1); }); }
+function rehearse(i = 0) { if (i < LANDS.length) idle(() => { if (!LIVE.includes(screen())) portrait(LANDS[i].hero); rehearse(i + 1); }); }
 const setEnter = (k, label) => { const b = $('#enter'); b.replaceChildren(icon(k, k === 'play' ? 'solid' : '')); b.setAttribute('aria-label', label); };
 async function enter() {
   if (busy) return; const l = LANDS[at]; 
@@ -202,10 +203,10 @@ function prizeRow(i) {
 function finish() {
   const good = kinds.filter(k => first[k] === true).length; const land = LANDS[at], step = good >= 5 ? Math.min(3, (save.lands[land.id]?.step ?? 0) + 1) : 1, days = [1, 1, 3, 7][step], say = SAY[land.id]; save.lands[land.id] = { step, due: today() + days * DAY }; delete save.quests[land.id];
   // One keepsake per land per day. Once a land has given all three, it pays sparks instead.
-  let prize = null; const fresh = save.got[land.id] !== today(); if (fresh) { save.got[land.id] = today(); prize = finds(land.id).find(i => !save.owned.includes(i.id)); if (prize) save.owned.push(prize.id); else { save.sparks += PAY.full; earned += PAY.full; } } keep(); drawSparks(); $('#rest .fill').src = `img/${land.art}.webp`;
+  let prize = null; const fresh = save.got[land.id] !== today(); if (fresh) { save.got[land.id] = today(); prize = finds(land.id).find(i => !save.owned.includes(i.id)); if (prize) save.owned.push(prize.id); else { save.sparks += PAY.full; earned += PAY.full; } } keep(); drawSparks();
   const lamps = el('div', 'lamps', ...kinds.map((k, i) => { const s = icon('lantern', lit(k) ? 'lit' : ''); s.style.setProperty('--i', i); return s; })); lamps.setAttribute('role', 'img'); lamps.setAttribute('aria-label', kinds.filter(lit).length + ' of 6 lanterns lit');
   const again = el('button', 'round glass', icon('again')); again.setAttribute('aria-label', 'Play again'); again.onclick = () => { world.shot('far', true); begin(); go('duel'); }; const map = el('button', 'round acc', icon('map-i')); map.id = 'done'; map.setAttribute('aria-label', 'Back to the map'); map.onclick = toMap;
-  $('#result').replaceChildren(el('h2', '', `${good} of 6 on the first try`), lamps, el('div', 'pay', icon('spark', 'solid'), `+${earned}${double ? ' doubled' : ''}`), ...(prize ? [prizeRow(prize)] : []), el('p', '', 'Say it out loud: ' + say[Math.floor(Math.random() * say.length)] + '.'), el('p', '', days === 1 ? 'Relight tomorrow' : `Relight in ${days} days`), el('div', 'pair', again, map)); go('rest');
+  $('#result').replaceChildren(el('h2', '', `${good} of 6 on the first try`), lamps, el('div', 'pay', icon('spark', 'solid'), `+${earned}${double ? ' doubled' : ''}`), ...(prize ? [prizeRow(prize)] : []), el('p', '', 'Say it out loud: ' + say[Math.floor(Math.random() * say.length)] + '.'), el('p', '', days === 1 ? 'Relight tomorrow' : `Relight in ${days} days`), el('div', 'pair', again, map)); world.shot('joy', true); replay(canvas, 'arrive'); go('rest');
 }
 const toMap = () => { if (trying) { trying = null; world.dress(outfit()); } run++; busy = false; shut(); go('map'); choose(at, true); rehearse(); };
 
@@ -265,7 +266,7 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return; const s = screen(), k = e.key.toLowerCase(); if ($('dialog[open]')) { if (k === ($('#help').open ? 'h' : 'g')) shut(); return; }
   if (k === 'h') return openHelp(); if (k === 'g' && s !== 'duel') return openGuide(); if (k === 'm' && s !== 'home') return toMap();
   if (s === 'map' && (k === 'arrowright' || k === 'arrowleft')) { return choose(at + (k === 'arrowright' ? 1 : -1)); }
-  if (s === 'hero' && (k === 'arrowright' || k === 'arrowleft')) return world.turn(k === 'arrowright' ? 1 : -1);
+  if ((s === 'hero' || s === 'rest') && (k === 'arrowright' || k === 'arrowleft')) return world.turn(k === 'arrowright' ? 1 : -1);
   if (k === 't' && s === 'duel' && !$('#ask').classList.contains('away')) return hint();
   if (s === 'duel' && !$('#ask').classList.contains('away')) { const b = $$('#options .opt')[+k - 1]; if (b && !b.disabled) return b.click(); }
   if (k === 'enter' && document.activeElement?.tagName !== 'BUTTON') ({ home: () => $('#begin').click(), map: enter, hero: toMap, rest: () => $('#done')?.click(), duel: () => $('.next')?.click() })[s]?.();

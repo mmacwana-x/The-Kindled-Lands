@@ -32,8 +32,9 @@ svg{width:28px;height:28px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .fill{object-fit:cover}
 .screen{position:fixed;inset:0;opacity:0;visibility:hidden;pointer-events:none;transform:scale(1.03);transition:opacity .4s ease,transform .6s var(--out),visibility 0s .4s}
 body[data-screen=home] #home,body[data-screen=map] #map,body[data-screen=hero] #hero,body[data-screen=duel] #duel,body[data-screen=rest] #rest{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}
-#duel,#hero{pointer-events:none!important}
-#duel>*,#hero>*{pointer-events:auto}
+#duel,#hero,#rest{pointer-events:none!important}
+#duel>*,#hero>*,body[data-screen=rest] #rest>*{pointer-events:auto}
+#world.arrive{animation:arrive .5s ease}@keyframes arrive{from{opacity:0}}
 #iris{position:fixed;inset:0;background:color-mix(in srgb,var(--acc) 34%,#1d1236);clip-path:circle(0 at var(--ix,50%) var(--iy,50%));pointer-events:none;transition:clip-path .5s cubic-bezier(.6,0,.3,1);z-index:9}
 #iris svg{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;color:var(--acc);opacity:0}#iris.slow svg{opacity:1;animation:wait 1.2s ease-in-out infinite alternate}
 @keyframes wait{from{opacity:.35;transform:scale(.92)}}
@@ -109,7 +110,7 @@ body[data-screen=home] #toHelp{color:#3a2527;background:rgba(255,250,240,.7);-we
 .lock{position:absolute;right:-6px;bottom:-6px;min-width:26px;height:26px;padding:0 6px;border-radius:13px;display:grid;place-items:center;background:#3b2c62;box-shadow:0 0 0 2px rgba(255,255,255,.35)}.lock svg{width:14px;height:14px;stroke-width:2.6}
 #tag{display:flex;align-items:center;justify-content:space-between;gap:var(--s);min-height:48px;margin-top:var(--edge)}#tag:empty{display:none}#tag span{line-height:1.25}#tag small{display:block;font-size:14px;color:#d9cff2}
 #tag .pill{min-height:48px;padding:0 calc(var(--s)*2);flex:none}#tag .pill svg{width:18px;height:18px}#tag .pill[disabled]{opacity:.5;filter:grayscale(.6);cursor:default}
-#sparks{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:20px;font-weight:800}#sparks svg{width:20px;height:20px;color:#ffe08a}
+#sparks{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:20px;font-weight:800}#sparks svg{width:20px;height:20px;color:#ffe08a}
 #sparks.up svg{animation:gain .5s var(--pop)}@keyframes gain{40%{transform:scale(1.6) rotate(20deg)}}
 #asked{display:flex;align-items:center;justify-content:center;gap:12px;width:100%}#hint{position:relative}#hint b{position:absolute;right:-6px;bottom:-4px;min-width:26px;height:22px;border-radius:11px;padding:0 5px;font-size:14px;line-height:22px;background:#ffe08a;color:#3a2708}#hint[disabled]{opacity:.45;cursor:default}#hint.gone{display:none}
 #mark .gain{inset:auto auto -56px 50%;translate:-50% 0;border-radius:20px;display:flex;align-items:center;gap:6px;height:40px;padding:0 16px;font-size:20px;font-weight:800;white-space:nowrap;background:rgba(38,26,66,.8);animation:num .45s .25s var(--pop) both}#mark .gain svg{width:20px;height:20px;color:#ffe08a}
@@ -195,10 +196,11 @@ kbd{font:inherit;font-weight:800;color:var(--acc)}
   #options{gap:var(--s)}#options.long{grid-template-columns:1fr}
   #ask{gap:12px}
   .long .opt{min-height:52px;font-size:16px}
+  body[data-screen=rest] :is(#toGuide,#saved){display:none}
   #question{flex:1;padding-inline:16px}#sparks{padding:0 12px 0 8px}nav{gap:12px}
   #mark{top:34%;width:136px;height:136px;margin:-68px}#mark .face svg{width:80px;height:80px}
-  #result{left:50%}#rest .fill{object-position:40% 50%}
+  #result{left:50%}
 }
 @media(max-width:700px){#options.mid{grid-template-columns:1fr 1fr}}
-@media(max-height:560px) and (orientation:landscape){#guide{display:none}.items .sw{width:52px;height:52px;border-radius:16px}.sw .dye{width:32px;height:32px;border-radius:11px}#wardrobe{padding:12px 16px;top:84px;translate:none;right:24px}.tabs{height:48px;margin-bottom:12px}.swatches{gap:8px}#tag{margin-top:8px;min-height:44px}#tag .pill{min-height:44px}#wear{right:408px;bottom:24px;width:56px;height:56px}#result h2{font-size:20px}#result h2,#result .lamps,#result .pay,#result .pair{grid-column:1}#result .prize,#result p{grid-column:2}#result .prize{grid-row:1/3}.lamps svg{width:32px;height:32px}#mark{top:36%;width:120px;height:120px;margin:-60px}#mark .face svg{width:72px;height:72px}#result{left:50%;grid-template-columns:1fr 1.15fr;grid-auto-flow:dense;align-items:center;gap:12px 24px;padding:16px 24px;width:min(720px,100% - 48px)}#result p{font-size:16px}#question,#note{font-size:16px;padding:var(--s) var(--edge)}.opt{min-height:48px;font-size:16px}#ask{gap:var(--s)}h1{font-size:32px}}
+@media(max-height:560px) and (orientation:landscape){#guide{display:none}.items .sw{width:52px;height:52px;border-radius:16px}.sw .dye{width:32px;height:32px;border-radius:11px}#wardrobe{padding:12px 16px;top:84px;translate:none;right:24px}.tabs{height:48px;margin-bottom:12px}.swatches{gap:8px}#tag{margin-top:8px;min-height:44px}#tag .pill{min-height:44px}#wear{right:408px;bottom:24px;width:56px;height:56px}#result h2{font-size:20px}#result h2,#result .lamps,#result .pay,#result .pair{grid-column:1}#result .prize,#result p{grid-column:2}#result .prize{grid-row:1/3}.lamps svg{width:32px;height:32px}#mark{top:36%;width:120px;height:120px;margin:-60px}#mark .face svg{width:72px;height:72px}#result{left:50%;grid-template-columns:1fr 1.15fr;grid-auto-flow:dense;align-items:center;gap:12px 24px;padding:16px 24px;width:min(552px,100% - 48px);left:auto;right:24px;top:92px;bottom:auto;transform:none}#result p{font-size:16px}#question,#note{font-size:16px;padding:var(--s) var(--edge)}.opt{min-height:48px;font-size:16px}#ask{gap:var(--s)}h1{font-size:32px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}

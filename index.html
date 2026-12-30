@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Caveat:wght@700&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=0b4bedfa82">
-<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "./game.js": "./game.js?v=665cf4e948", "./questions.js": "./questions.js?v=22c57366f0", "./bank.js": "./bank.js?v=9d50403643", "./guide.js": "./guide.js?v=49d415f2eb", "./items.js": "./items.js?v=98c542992c", "./world.js": "./world.js?v=eada022742", "./models.js": "./models.js?v=89d78fba41"}}</script>
+<link rel="stylesheet" href="style.css?v=c2530e80fb">
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "./game.js": "./game.js?v=a42da3bd5f", "./questions.js": "./questions.js?v=22c57366f0", "./bank.js": "./bank.js?v=9d50403643", "./guide.js": "./guide.js?v=49d415f2eb", "./items.js": "./items.js?v=98c542992c", "./world.js": "./world.js?v=b176c233da", "./models.js": "./models.js?v=6df80e41ee"}}</script>
 </head>
 <body data-screen="home">
 <canvas id="world" aria-label="The Mole Hills guardian. Drag to look around."></canvas>
@@ -22,7 +22,7 @@
     <div class="map" style="--ax:115;--ay:60;--ah:352;--bx:390;--by:366;--bh:390"><i class="tape"></i><i class="tape two"></i><img src="img/nb/map.webp" alt="A watercolor map of five regions"><b style="left:15%;top:15%">Mole Hills</b><b style="left:60%;top:6%">Crown Joules</b><b style="left:41%;top:60%">Peer View</b><b style="left:9%;top:81%">Gene Pool</b><b style="left:67%;top:84%">Starboard Isles</b></div>
     <figure class="egg solo" style="--ax:134;--ay:452;--ah:112"><img src="img/nb/volcano.webp" alt=""><figcaption>≈ 1,200 °C</figcaption></figure><figure class="egg solo" style="--ax:278;--ay:452;--ah:112"><img src="img/nb/athanor.webp" alt=""><figcaption>△ = fire</figcaption></figure><figure class="egg" style="--ax:422;--ay:452;--ah:112;--bx:135;--by:1262;--bh:116"><img src="img/nb/coil.webp" alt=""><figcaption>V = IR</figcaption></figure><figure class="egg" style="--ax:566;--ay:452;--ah:112;--bx:305;--by:1262;--bh:116"><img src="img/nb/helix.webp" alt=""><figcaption>A–T, G–C</figcaption></figure>
     <figure class="egg" style="--ax:134;--ay:628;--ah:112;--bx:645;--by:1262;--bh:116"><img src="img/nb/crystal.webp" alt=""><figcaption>SiO<sub>2</sub></figcaption></figure><figure class="egg solo" style="--ax:278;--ay:628;--ah:112"><img src="img/nb/sprout.webp" alt=""><figcaption>C<sub>6</sub>H<sub>12</sub>O<sub>6</sub></figcaption></figure><figure class="egg solo" style="--ax:422;--ay:628;--ah:112"><img src="img/nb/alembic.webp" alt=""><figcaption>ethanol, 78 °C</figcaption></figure><figure class="egg apple" style="--ax:566;--ay:628;--ah:112;--bx:475;--by:1262;--bh:116"><svg viewBox="0 0 110 120"><path d="M55 36C38 22 12 32 13 62s22 50 34 48c5-1 11-1 16 0 14 3 33-20 34-48S72 22 55 36z" fill="#dc6350" fill-opacity=".82" stroke="#3a2527" stroke-width="3.500" stroke-linejoin="round"/><path d="M27 52c2-8 8-12 14-12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/><path d="M55 36c-1-12 2-20 8-27" fill="none" stroke="#3a2527" stroke-width="4" stroke-linecap="round"/><path d="M62 24c8-14 24-15 34-9-8 12-22 16-34 9z" fill="#86bd62" stroke="#3a2527" stroke-width="3" stroke-linejoin="round"/></svg><figcaption>W = mg</figcaption></figure>
-    <img class="hero" src="img/nb/h_alch.webp" alt="The alchemist, holding a glowing flask staff" style="--ax:1010;--ay:284;--ah:400;--bx:390;--by:800;--bh:416">
+    <img class="hero" src="img/nb/h_alch.webp?v=2" alt="The alchemist, holding a glowing flask staff" style="--ax:1010;--ay:284;--ah:400;--bx:390;--by:800;--bh:416">
     <figure class="egg" style="--ax:812;--ay:292;--ah:118;--bx:132;--by:808;--bh:130"><img src="img/nb/p_axolotl.webp" alt=""><figcaption>Helix</figcaption></figure><figure class="egg" style="--ax:812;--ay:488;--ah:126;--bx:132;--by:1016;--bh:140"><img src="img/nb/p_mole.webp" alt=""><figcaption>Avogadro</figcaption></figure><figure class="egg" style="--ax:1212;--ay:292;--ah:118;--bx:648;--by:808;--bh:130"><img src="img/nb/p_owl.webp" alt=""><figcaption>Hoot</figcaption></figure>
     <p class="note" style="--ax:1212;--ay:478;--ah:0;--bx:648;--by:1022;--bh:0;rotate:4deg">PV = nRT</p><p class="note" style="--ax:1212;--ay:530;--ah:0;--bx:648;--by:1092;--bh:0;rotate:-3deg">KE = <span class="f"><i>1</i><i>2</i></span> mv²</p><p class="note" style="--ax:1212;--ay:582;--ah:0;--bx:648;--by:1162;--bh:0;rotate:3deg">λ = v ⁄ f</p><p class="note solo" style="--ax:812;--ay:664;--ah:0;rotate:-3deg">6.02 × 10²³</p>
     <svg class="moons solo" style="--ax:752;--ay:740;--ah:48" viewBox="0 0 282 48" role="img" aria-label="Moon phases"><g transform="translate(0 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="M24 5a19 19 0 0 0 0 38a26 26 0 0 0 0-38z" fill="#3a2527" opacity=".78"/></g><g transform="translate(58 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="M24 5a19 19 0 0 0 0 38z" fill="#3a2527" opacity=".78"/></g><g transform="translate(116 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="" fill="#3a2527" opacity=".78"/></g><g transform="translate(174 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="M24 5a19 19 0 0 1 0 38z" fill="#3a2527" opacity=".78"/></g><g transform="translate(232 0)"><circle cx="24" cy="24" r="19" fill="#fbf3df" stroke="#3a2527" stroke-width="2.200"/><path d="M24 5a19 19 0 0 1 0 38a26 26 0 0 1 0-38z" fill="#3a2527" opacity=".78"/></g></svg>
@@ -59,7 +59,6 @@
 </section>
 
 <section class="screen" id="rest" aria-label="Rest">
-  <img class="fill" src="img/rest.webp" alt="The hero rests by a campfire under a full moon" loading="lazy">
   <div class="glass panel" id="result"></div>
 </section>
 </main>
@@ -117,6 +116,6 @@
 <div id="iris" aria-hidden="true"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="icons"></defs></svg>
-<script type="module" src="game.js?v=665cf4e948"></script>
+<script type="module" src="game.js?v=a42da3bd5f"></script>
 </body>
 </html>
