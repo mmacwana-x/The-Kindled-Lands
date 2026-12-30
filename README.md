@@ -35,6 +35,8 @@ Progress saves in your browser after every answer, including the middle of a que
 - `items.js`: capes, trails, companions, and prices
 - `world.js`, `models.js`: the 3D duel, built with three.js from a CDN
 
+Before each push, run `python3 stamp.py`. It gives changed files a new address so browsers never mix an old saved file with a new page.
+
 There is no build step. To run it locally: `python3 -m http.server`, then open `http://localhost:8000`.
 
 Questions are original and follow the public topic outline. Not affiliated with or endorsed by ETS. Praxis is a trademark of ETS.
