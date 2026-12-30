@@ -1,5 +1,7 @@
 # The Kindled Lands
 
+**[Play the game](https://mmacwana-x.github.io/The-Kindled-Lands/)**
+
 A cozy fantasy RPG for reviewing the Praxis 5436 General Science exam. Travel a storybook map, answer six questions per quest in a 3D duel, and come back to relight each lantern after 1, 3, and 7 days.
 
 | Region | Covers |
