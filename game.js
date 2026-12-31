@@ -160,14 +160,19 @@ async function enter() {
 }
 
 // ---------- quest
-let hinted = false, double = false, earned = 0;
+let hinted = false, double = false, earned = 0, topic = 0;
 let Q = [], pos = 0, out = [], missed = false, first = {}, retried = {}, locked = false, run = 0;
 // Called at every change in a quest, so closing the page loses nothing.
-const checkpoint = (next = pos) => { save.quests[LANDS[at].id] = copy({ Q, pos: next, first, retried, out: next === pos ? out : [], missed: next === pos && missed, hinted: next === pos && hinted, double, earned }); keep(); };
+const checkpoint = (next = pos) => { save.quests[LANDS[at].id] = copy({ Q, pos: next, first, retried, out: next === pos ? out : [], missed: next === pos && missed, hinted: next === pos && hinted, double, earned, topic }); keep(); };
 function begin(resume) {
-  run++; const id = LANDS[at].id, s = resume && save.quests[id]; kinds = Object.keys(TOPICS[id]); out = []; missed = hinted = double = false; earned = 0; if (s) ({ Q, pos, first, retried, out, missed, hinted = false, double = false, earned = 0 } = copy(s)); else { double = save.lands[id]?.due <= today(); Q = quest(id, save); pos = 0; first = {}; retried = {}; }
+  run++; const id = LANDS[at].id, s = resume && save.quests[id]; kinds = Object.keys(TOPICS[id]); out = []; missed = hinted = double = false; earned = 0; if (s) { ({ Q, pos, first, retried, out, missed, hinted = false, double = false, earned = 0, topic } = copy(s)); if (!whole(topic, 3)) topic = Math.floor(Math.random() * 4); } else { topic = Math.floor(Math.random() * 4); double = save.lands[id]?.due <= today(); Q = quest(id, save); pos = 0; first = {}; retried = {}; }
   if (pos >= Q.length) { setTimeout(finish, 0); return; }
-  drawPips(); $('#ask').classList.add('away'); $('#gas').style.opacity = 0; $('#mark').replaceChildren(); world.set(null); const r = run; setTimeout(() => { if (r === run && screen() === 'duel') { world.shot('duel'); setTimeout(() => r === run && screen() === 'duel' && ask(!!s), 1300); } }, 350);
+  drawPips(); $('#ask').classList.add('away'); $('#gas').style.opacity = 0; $('#mark').replaceChildren(); world.set(null); const r = run; setTimeout(() => { if (r === run && screen() === 'duel') { world.shot('duel'); setTimeout(() => r === run && screen() === 'duel' && (s ? ask(true) : brief()), 1300); } }, 350);
+}
+// Before the first question, the mascot says what it will ask you to explain at the end.
+function brief() {
+  $('#asked').hidden = true; tell(el('span', '', `At the end, teach me ${SAY[LANDS[at].id][topic][0]}.`)); more(false); const n = $('.next'), r = run; n.setAttribute('aria-label', 'Start');
+  n.onclick = async () => { if (busy) return; busy = true; $('#ask').classList.add('away'); await wait(260); busy = false; if (r === run && screen() === 'duel') ask(); }; $('#ask').classList.remove('away'); room();
 }
 let kinds = Object.keys(TOPICS.mole); const lit = k => !!first[k] || retried[k] === true;
 const drawPips = () => $('#pips').replaceChildren(...kinds.map(k => { const now = Q[pos]?.kind === k, li = el('li', [now && 'now', lit(k) && 'lit', !now && first[k] === false && !lit(k) && 'back'].filter(Boolean).join(' ')); li.setAttribute('aria-label', ALL[k] + (lit(k) ? ', done' : '')); return li; }));
@@ -177,7 +182,7 @@ function chips(q, answer) {
   c.replaceChildren(...r.map(([k, v]) => el('span', v === '=' ? '' : 'on', k, el('b', v === '=' ? '' : 'num', v))), el('span', 'p', q.out ?? 'P', el('b', '', '?')));
 }
 function ask(resumed) {
-  const q = Q[pos]; if (!resumed) { missed = hinted = false; out = []; } locked = false; drawPips(); world.set(q.change); $('#question').textContent = q.ask; $('#note').hidden = true; chips(q);
+  const q = Q[pos]; if (!resumed) { missed = hinted = false; out = []; } locked = false; $('#asked').hidden = false; drawPips(); world.set(q.change); $('#question').textContent = q.ask; $('#note').hidden = true; chips(q);
   if (q.change) setTimeout(() => Q[pos] === q && world.change(), 500);
   const most = Math.max(...q.options.map(o => o.label.length)), long = most > 14, box = $('#options'); box.className = long ? 'long' : most > 5 ? 'mid' : ''; box.style.setProperty('--n', q.options.length);
   box.replaceChildren(...q.options.map((o, i) => { const b = el('button', 'opt acc'); if (o.icon) b.append(icon(o.icon)); b.append(o.label); b.style.setProperty('--i', i); b.disabled = out.includes(o.label); b.onclick = () => answer(o, b); return b; })); if (missed || hinted) teach(q); drawHint(); $('#ask').classList.remove('away'); room(); checkpoint();
@@ -222,18 +227,50 @@ function record(q, ok) {
 async function next() { if (busy) return; busy = true; $('#ask').classList.add('away'); await wait(260); if (screen() !== 'duel') { busy = false; return; } if (pos === Q.length - 1) finish(); else { pos++; ask(); } busy = false; }
 
 // ---------- rest
+// What to explain at the end of a quest, and a model answer to compare with. The mascot names the topic before the first question,
+// because people learn more from explaining when they know it is coming.
 const SAY = {
-  mole: ['why squeezing a gas raises its pressure', 'why gas laws need kelvin', 'why boiling water does not split into hydrogen and oxygen', 'why salt water conducts but solid salt does not'],
-  joule: ['why a thrown ball still accelerates at the top', 'why airbags work', 'why adding a parallel branch raises the current', 'why a still magnet makes no current'],
-  gene: ['where a tree’s mass comes from', 'how bacteria become resistant', 'why a fourth child still has even odds', 'why energy pyramids get narrow'],
-  star: ['why seasons are not about distance', 'why the Moon has phases', 'why ocean plates sink', 'why coasts are milder'],
-  peer: ['how a theory differs from a law', 'how data can be precise but wrong', 'why experiments need a control', 'why you ask before you correct a student'],
+  mole: [
+    ['why squeezing a gas raises its pressure', 'The same particles move at the same speed in less space, so they hit the walls more often. More hits mean more pressure.'],
+    ['why gas laws need kelvin', 'Kelvin starts at zero thermal motion, so doubling it doubles the average kinetic energy. Zero on the Celsius scale is only where water freezes.'],
+    ['why boiling water does not split into hydrogen and oxygen', 'Boiling only overcomes the attractions between water molecules. The O–H bonds inside each molecule hold, so the steam is still H₂O.'],
+    ['why salt water conducts but solid salt does not', 'Current needs charges that can move. In a solid the ions are locked in a crystal. Dissolved in water, they are free to drift.'],
+  ],
+  joule: [
+    ['why a thrown ball still accelerates at the top', 'Its velocity is zero for an instant, but gravity still pulls. The velocity keeps changing by 9.8 m/s each second, downward.'],
+    ['why airbags work', 'Your momentum change is the same either way. The bag makes the stop take longer, and the same change over more time needs less force.'],
+    ['why adding a parallel branch raises the current', 'A new branch gives charge another path, so total resistance drops. The voltage is the same, so more current flows from the battery.'],
+    ['why a still magnet makes no current', 'A current is induced only while the magnetic field through the coil changes. A still magnet makes a steady field, so nothing drives the charges.'],
+  ],
+  gene: [
+    ['where a tree’s mass comes from', 'Mostly from the air. Photosynthesis joins carbon dioxide and water into sugars, which become wood. Soil adds only a small amount of minerals.'],
+    ['how bacteria become resistant', 'A few already carry a resistant variation by chance. The drug kills the others, the resistant ones multiply, and the population changes. No single cell adapts.'],
+    ['why a fourth child still has even odds', 'Each child is a separate event. Every sperm carries an X or a Y with about equal chance, and earlier births do not change that.'],
+    ['why energy pyramids get narrow', 'Organisms use most of their energy to live and lose it as heat. Only about 10% is stored as tissue that the next level can eat.'],
+  ],
+  star: [
+    ['why seasons are not about distance', 'Both hemispheres are the same distance from the Sun but have opposite seasons. The tilt changes how directly sunlight hits and how long days last.'],
+    ['why the Moon has phases', 'The Sun always lights half of the Moon. As the Moon orbits us, we see more or less of that lit half. Earth’s shadow is not involved.'],
+    ['why ocean plates sink', 'Ocean crust is made of dense basalt, and it gets colder and denser as it ages. Continental crust is lighter, so it stays on top.'],
+    ['why coasts are milder', 'Water has a high specific heat, so it warms and cools slowly. Sea air keeps the land nearby from getting very hot or very cold.'],
+  ],
+  peer: [
+    ['how a theory differs from a law', 'A law describes a pattern, often with an equation. A theory explains why the pattern happens. Both rest on evidence, and one never becomes the other.'],
+    ['how data can be precise but wrong', 'Precise means the measurements agree with each other. A badly calibrated tool can give the same wrong value every time, so they still miss the true value.'],
+    ['why experiments need a control', 'The control group gets everything except the treatment. Without that comparison, you cannot tell whether the treatment caused the change.'],
+    ['why you ask before you correct a student', 'The answer alone does not show the reasoning. Once you hear it, you can choose evidence that challenges the actual idea, and the student does the thinking.'],
+  ],
 };
 function prizeRow(i) {
   const t = el('span', 'sw', picture(i)), b = el('button', 'pill acc', 'Wear'); b.onclick = () => { save.wear[i.slot] = i.id; keep(); world.dress(outfit()); b.textContent = 'Wearing'; b.disabled = true; }; t.style.borderRadius = '20px'; t.style.width = t.style.height = '64px'; return el('div', 'prize', t, el('b', '', i.name), b);
 }
+// Explain first, then compare. The model answer stays hidden until you ask for it.
+function aloud(prompt, model) {
+  const p = el('p', '', `Teach ${called()} out loud: ${prompt}.`), b = el('button', 'pill acc', 'Check'); b.id = 'check'; p.setAttribute('aria-live', 'polite');
+  b.onclick = () => { p.replaceChildren(el('small', '', 'Did you say this?'), model); $('#result').classList.add('checked'); replay(p, 'swap'); b.remove(); world.wave(); }; return el('div', 'aloud', face(), p, b);
+}
 function finish() {
-  const good = kinds.filter(k => first[k] === true).length; const land = LANDS[at], step = good >= 5 ? Math.min(3, (save.lands[land.id]?.step ?? 0) + 1) : 1, days = [1, 1, 3, 7][step], say = SAY[land.id]; save.lands[land.id] = { step, due: today() + days * DAY }; delete save.quests[land.id];
+  const good = kinds.filter(k => first[k] === true).length; const land = LANDS[at], step = good >= 5 ? Math.min(3, (save.lands[land.id]?.step ?? 0) + 1) : 1, days = [1, 1, 3, 7][step], [prompt, model] = SAY[land.id][topic]; save.lands[land.id] = { step, due: today() + days * DAY }; delete save.quests[land.id];
   // One keepsake per land per day. Once a land has given all three, it pays sparks instead.
   let prize = null, bonus = 0; const fresh = save.got[land.id] !== today(); if (fresh) { save.got[land.id] = today(); prize = finds(land.id).find(i => !save.owned.includes(i.id)); if (prize) save.owned.push(prize.id); else { bonus = PAY.full; save.sparks += bonus; earned += bonus; } } keep(); drawSparks();
   const lamps = el('div', 'lamps', ...kinds.map((k, i) => { const s = icon('lantern', lit(k) ? 'lit' : ''); s.style.setProperty('--i', i); return s; })); lamps.setAttribute('role', 'img'); lamps.setAttribute('aria-label', kinds.filter(lit).length + ' of 6 lanterns lit');
@@ -242,7 +279,7 @@ function finish() {
   const by = double ? 2 : 1, hints = kinds.filter(k => first[k] === 'hint').length, missedN = kinds.filter(k => first[k] === false).length, back = kinds.filter(k => first[k] === false && retried[k] === true).length;
   const line = (name, count, n, cls = '') => el('div', cls, el('span', '', name), el('span', '', count), el('b', '', '+' + n));
   const ledger = el('div', 'ledger', line('Right first try', `${good} of 6`, good * PAY.first * by), ...(hints ? [line('Right with a hint', `${hints}`, hints * PAY.later * by)] : []), ...(missedN ? [line('Second chances', `${back} of ${missedN}`, back * PAY.later * by)] : []), ...(bonus ? [line('Daily bonus', '', bonus)] : []), line(double ? 'Earned, doubled for relighting' : 'Earned', '', earned, 'sum'));
-  $('#result').replaceChildren(el('h2', '', `${kinds.filter(lit).length} of 6 lanterns lit`), lamps, ledger, ...(prize ? [prizeRow(prize)] : []), el('div', 'aloud', face(), el('p', '', `Explain to ${called()} out loud: ${say[Math.floor(Math.random() * say.length)]}.`)), el('div', 'pair', again, el('p', '', days === 1 ? 'Relight tomorrow' : `Relight in ${days} days`), map)); party = true; $('#result').classList.add('later'); go('rest'); world.shot('joy', true); replay(canvas, 'arrive'); const r = run; setTimeout(() => { if (r !== run) return; party = false; $('#result').classList.remove('later'); room(); }, 2600);
+  $('#result').replaceChildren(el('h2', '', `${kinds.filter(lit).length} of 6 lanterns lit`), lamps, ledger, ...(prize ? [prizeRow(prize)] : []), aloud(prompt, model), el('div', 'pair', again, el('p', '', days === 1 ? 'Relight tomorrow' : `Relight in ${days} days`), map)); party = true; $('#result').classList.remove('checked'); $('#result').classList.add('later'); go('rest'); world.shot('joy', true); replay(canvas, 'arrive'); const r = run; setTimeout(() => { if (r !== run) return; party = false; $('#result').classList.remove('later'); room(); }, 2600);
 }
 const toMap = () => { if (trying) { trying = null; world.dress(outfit()); } run++; busy = false; shut(); go('map'); choose(at, true); rehearse(); };
 
