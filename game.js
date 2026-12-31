@@ -95,12 +95,21 @@ function fromCode(c) { const m = c.replace(/\s/g, '').match(/^KL1-([A-Za-z0-9+/]
 
 // ---------- 3D world loads behind the title
 let world = null; const canvas = $('#world');
-const loading = import('./world.js').then(async m => { await document.fonts?.ready; await wait(60); world = m.start(canvas, outfit()); window.__world = world; world.accent(LANDS[0].acc); guide(); rehearse(); return world; }).catch(e => { console.error(e); return null; });
+// If the last visit died while 3D was running, start lighter; after a second time, use the painted version.
+const mem = { get: k => { try { return +sessionStorage.getItem(k) || 0; } catch { return 0; } }, set: (k, v) => { try { v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch {} } };
+const level = Math.min(2, mem.get('k-low') + (mem.get('k-live') ? 1 : 0)); mem.set('k-low', level); mem.set('k-live', 0);
+const loading = import('./world.js').then(async m => { await Promise.race([document.fonts?.ready, wait(1500)]); await wait(60); try { if (level > 1) throw Error('3D stopped twice'); world = m.start(canvas, outfit(), level); } catch (e) { console.warn(e); world = m.still(canvas); } window.__world = world; world.accent(LANDS[0].acc); guide(); rehearse(); return world; }).catch(e => { console.error(e); return null; });
 
 // ---------- screens
 let at = 0, busy = false; const screen = () => document.body.dataset.screen;
 const LIVE = ['duel', 'hero', 'rest']; // screens drawn by the 3D world
-const go = s => { document.body.dataset.screen = s; if (LIVE.includes(s)) world?.play(); else setTimeout(() => { if (!LIVE.includes(screen())) world?.stop(); }, 450); };
+const alive = () => mem.set('k-live', LIVE.includes(screen()) && !document.hidden && !world?.still ? 1 : 0); addEventListener('pagehide', () => mem.set('k-live', 0)); document.addEventListener('visibilitychange', alive);
+addEventListener('worldlost', () => { mem.set('k-low', Math.min(2, level + 1)); mem.set('k-live', 0); location.reload(); });
+// Tell the camera which part of the screen is free, so the panel never covers the hero.
+const PANEL = { duel: '#ask', hero: '#wardrobe', rest: '#result' };
+function room() { const s = screen(), p = PANEL[s] && $(PANEL[s]); if (!p || !world || !p.offsetHeight) return; const top = $('nav').offsetTop + $('nav').offsetHeight + (s === 'duel' && $('#gas').style.opacity !== '0' ? $('#gas').offsetHeight + 8 : 0), bottom = p.offsetTop - 8; world.room(top, bottom); document.documentElement.style.setProperty('--mid', (top + Math.max(top + 140, bottom)) / 2 + 'px'); }
+{ const see = new ResizeObserver(room); Object.values(PANEL).forEach(p => see.observe($(p))); addEventListener('resize', room); }
+const go = s => { document.body.dataset.screen = s; alive(); room(); if (LIVE.includes(s)) world?.play(); else setTimeout(() => { if (!LIVE.includes(screen())) world?.stop(); }, 450); };
 async function iris(x, y, during) { const i = $('#iris'); i.style.setProperty('--ix', x + 'px'); i.style.setProperty('--iy', y + 'px'); await wait(20); i.classList.add('shut'); await wait(520); await during(); i.style.setProperty('--ix', '50%'); i.style.setProperty('--iy', '45%'); await wait(80); i.classList.remove('shut'); }
 
 // ---------- sparks: one currency, earned only by answering
@@ -110,11 +119,25 @@ const picture = i => i.slot === 'pet' ? (() => { const m = new Image(); m.src = 
 
 // ---------- map
 const land = $('#land'); LANDS.forEach((l, i) => { const b = el('button', 'pin glass', icon(l.icon)); b.setAttribute('aria-label', l.name + ', ' + l.sub); b.style.left = l.x / 13.66 + '%'; b.style.top = l.y / 10.24 + '%'; b.onclick = () => { choose(i); }; $('#pins').append(b); });
-const drawPins = () => $$('.pin').forEach((b, i) => { b.setAttribute('aria-pressed', i === at); b.classList.toggle('acc', i === at); b.classList.toggle('glass', i !== at); b.querySelector('.due')?.remove(); if (save.lands[LANDS[i].id]?.due <= today()) { const d = el('span', 'due'); d.title = 'Ready to relight'; b.append(d); } });
-function pan() {
-  const W = innerWidth, H = innerHeight, k = Math.max(W / 1366, H / 1024) * (W < 700 ? 1.02 : 1.06), w = 1366 * k, h = 1024 * k, l = LANDS[at], clamp = (v, lo) => Math.min(0, Math.max(lo, v)), wide = W / H > 1.2 && H > 560, fx = wide ? 674 + (l.x - 674) * .3 : l.x, fy = wide ? 470 + (l.y - 470) * .15 : l.y;
-  land.style.width = w + 'px'; land.style.height = h + 'px'; land.style.transform = `translate(${clamp(W / 2 - fx * k, W - w)}px,${clamp(H * (wide ? .44 : .36) - fy * k, H - h)}px)`;
+// Upright phones cannot show all five regions at once, so the card carries a tab for each.
+$('#regions').append(...LANDS.map((l, i) => { const b = el('button', '', icon(l.icon)); b.setAttribute('role', 'tab'); b.setAttribute('aria-label', l.name); b.onclick = () => choose(i); return b; }));
+// Drag to look around; a tap still picks a region. A quick flick keeps gliding.
+{ let d = null; const m = $('#map'), on = e => e.pointerId === d?.id;
+  m.addEventListener('pointerdown', e => { if (d || e.target.closest('#place')) return; const now = new DOMMatrix(getComputedStyle(land).transform); d = { id: e.pointerId, x: e.clientX, y: e.clientY, px: now.e, py: now.f, vx: 0, vy: 0, t: e.timeStamp, lx: e.clientX, ly: e.clientY, moved: false }; });
+  m.addEventListener('pointermove', e => { if (!on(e)) return; const x = e.clientX - d.x, y = e.clientY - d.y; if (!d.moved) { if (Math.hypot(x, y) < 8) return; d.moved = true; m.setPointerCapture(e.pointerId); m.classList.add('drag'); }
+    const dt = Math.max(1, e.timeStamp - d.t); d.vx = d.vx * .6 + (e.clientX - d.lx) / dt * .4; d.vy = d.vy * .6 + (e.clientY - d.ly) / dt * .4; d.lx = e.clientX; d.ly = e.clientY; d.t = e.timeStamp; place(d.px + x, d.py + y); });
+  for (const n of ['pointerup', 'pointercancel']) m.addEventListener(n, e => { if (!on(e)) return; const g = d; d = null; if (!g.moved) return; m.classList.remove('drag'); const k = n === 'pointerup' && e.timeStamp - g.t < 80 ? 260 : 0; place(spot.x + g.vx * k, spot.y + g.vy * k); });
+  m.addEventListener('wheel', e => { if (!e.target.closest('#place')) place(spot.x - e.deltaX, spot.y - e.deltaY); }, { passive: true });
 }
+const drawTabs = () => { $('#regions').style.setProperty('--at', at); $$('#regions button').forEach((b, i) => { b.setAttribute('aria-selected', i === at); b.classList.toggle('ready', save.lands[LANDS[i].id]?.due <= today()); }); };
+const drawPins = () => drawTabs() ?? $$('.pin').forEach((b, i) => { b.setAttribute('aria-pressed', i === at); b.classList.toggle('acc', i === at); b.classList.toggle('glass', i !== at); b.querySelector('.due')?.remove(); if (save.lands[LANDS[i].id]?.due <= today()) { const d = el('span', 'due'); d.title = 'Ready to relight'; b.append(d); } });
+function pan() {
+  const W = innerWidth, H = innerHeight, k = Math.max(W / 1366, H / 1024) * (W < 700 ? 1.02 : 1.06), w = 1366 * k, h = 1024 * k, l = LANDS[at], wide = W / H > 1.2 && H > 560, fx = wide ? 674 + (l.x - 674) * .3 : l.x, fy = wide ? 470 + (l.y - 470) * .15 : l.y;
+  land.style.width = w + 'px'; land.style.height = h + 'px'; size = { w, h }; place(W / 2 - fx * k, H * (wide ? .44 : W < 700 ? .3 : .36) - fy * k);
+}
+// Puts the map at x, y without showing past its edges. On phones it can rise above the card, so no region hides behind it.
+let size = { w: 0, h: 0 }, spot = { x: 0, y: 0 };
+function place(x, y) { const fit = (v, lo) => Math.min(0, Math.max(lo, v)), under = innerWidth < 700 && innerHeight > innerWidth ? $('#place').offsetHeight + 24 : 0; spot = { x: fit(x, innerWidth - size.w), y: fit(y, innerHeight - size.h - under) }; land.style.transform = `translate(${spot.x}px,${spot.y}px)`; }
 const sub = l => save.quests[l.id] ? `Continue: ${Object.keys(save.quests[l.id].first).length} of 6 answered` : l.sub;
 function choose(i, quiet) {
   at = (i + LANDS.length) % LANDS.length; if (!quiet && save.region !== at) { save.region = at; keep(); } const l = LANDS[at], root = document.documentElement.style; root.setProperty('--acc', l.acc); root.setProperty('--ink', l.ink);
@@ -131,7 +154,7 @@ const setEnter = (k, label) => { const b = $('#enter'); b.replaceChildren(icon(k
 async function enter() {
   if (busy) return; const l = LANDS[at]; 
   busy = true; const b = $$('.pin')[at].getBoundingClientRect();
-  await iris(b.x + b.width / 2, b.y + b.height / 2, async () => { const slow = setTimeout(() => $('#iris').classList.add('slow'), 300), ready = await loading; clearTimeout(slow); $('#iris').classList.remove('slow'); if (!ready) { $('#place p').textContent = 'This device could not start 3D'; return; } world.accent(l.acc); world.theme(l.id, l.hero); world.shot('far', true); begin(true); go('duel'); });
+  await iris(b.x + b.width / 2, b.y + b.height / 2, async () => { const slow = setTimeout(() => $('#iris').classList.add('slow'), 300), ready = await loading; clearTimeout(slow); $('#iris').classList.remove('slow'); if (!ready) { $('#place p').textContent = 'Could not load. Check your connection.'; return; } world.accent(l.acc); world.theme(l.id, l.hero); world.shot('far', true); begin(true); go('duel'); });
   busy = false;
 }
 
@@ -156,7 +179,7 @@ function ask(resumed) {
   const q = Q[pos]; if (!resumed) { missed = hinted = false; out = []; } locked = false; drawPips(); world.set(q.change); $('#question').textContent = q.ask; $('#note').hidden = true; chips(q);
   if (q.change) setTimeout(() => Q[pos] === q && world.change(), 500);
   const most = Math.max(...q.options.map(o => o.label.length)), long = most > 14, box = $('#options'); box.className = long ? 'long' : most > 6 ? 'mid' : ''; box.style.setProperty('--n', q.options.length);
-  box.replaceChildren(...q.options.map((o, i) => { const b = el('button', 'opt acc'); if (o.icon) b.append(icon(o.icon)); b.append(o.label); b.style.setProperty('--i', i); b.disabled = out.includes(o.label); b.onclick = () => answer(o, b); return b; })); if (missed || hinted) clue(q); drawHint(); $('#ask').classList.remove('away'); checkpoint();
+  box.replaceChildren(...q.options.map((o, i) => { const b = el('button', 'opt acc'); if (o.icon) b.append(icon(o.icon)); b.append(o.label); b.style.setProperty('--i', i); b.disabled = out.includes(o.label); b.onclick = () => answer(o, b); return b; })); if (missed || hinted) clue(q); drawHint(); $('#ask').classList.remove('away'); room(); checkpoint();
 }
 // A hint costs sparks, removes wrong answers, and shows the equation if there is one.
 function drawHint() { const h = $('#hint'), left = Q[pos].options.filter(o => !o.ok && !out.includes(o.label)).length; h.classList.toggle('gone', hinted || missed || left < 2); h.disabled = save.sparks < PRICE.hint; h.setAttribute('aria-label', `Hint, ${PRICE.hint} sparks`); }
@@ -260,7 +283,7 @@ $('#toGuide').onclick = openGuide;
 $$('.egg').forEach((e, i) => e.addEventListener('click', () => { replay(e, e.classList.contains('apple') ? 'fall' : 'wiggle'); }));
 
 // ---------- input
-$('#begin').onclick = async () => { await Promise.race([vaultReady, wait(800)]); go('map'); choose(save.region); }; $('#enter').onclick = enter; $('#toMap').onclick = toMap;
+$('#begin').onclick = async () => { await Promise.race([vaultReady, wait(800)]); go('map'); choose(save.region); }; $('#home').addEventListener('click', e => { if (!e.target.closest('.egg,button')) $('#begin').click(); }); $('#enter').onclick = enter; $('#toMap').onclick = toMap;
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (e.metaKey || e.ctrlKey || e.altKey) return; const s = screen(), k = e.key.toLowerCase(); if ($('dialog[open]')) { if (k === ($('#help').open ? 'h' : 'g')) shut(); return; }

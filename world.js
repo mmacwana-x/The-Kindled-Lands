@@ -21,23 +21,30 @@ const FLOOR = .6, FULL = 1.92, MAXN = 60;
 const spring = (o, dt, k = 120, d = 15) => { o.v += ((o.to - o.x) * k - o.v * d) * dt; o.x += o.v * dt; return o.x; };
 const sp = x => ({ x, v: 0, to: x });
 
-export function start(canvas, look) {
+// Phones get a lighter world: no post effects, fewer blades of grass, smaller shadows. `level` rises if the page crashed before.
+export const isPhone = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+// In upright layouts the camera fits this box (center, width, height, viewing direction) into the space between the buttons and the panel.
+const BOX = { duel: [[-.2, 1.75, .3], 5.5, 3.9, [-3.88, 2.85, 11.4]], hero: [[-1.95, 1.2, 1.55], 2.7, 2.8, [1.2, .6, 7.05]], joy: [[-1.85, 1.55, 1.55], 3.4, 3.8, [1.2, .5, 7.05]] };
+
+export function start(canvas, look, level = 0, lite = isPhone || level > 0) {
+  // On phones, small repeated spheres (hair curls, clouds, gas) use far fewer triangles.
+  const slim = o => { if (lite) o.traverse(m => { const p = m.geometry?.parameters; if (m.isInstancedMesh && m.geometry.type === 'SphereGeometry' && p.widthSegments > 10) { m.geometry.dispose(); m.geometry = new T.SphereGeometry(p.radius, 9, 7); } }); return o; };
   // ---------- light and sky
   const tex = document.createElement('canvas'); tex.width = 4; tex.height = 512;
   const x2 = tex.getContext('2d');
   const bg = new T.CanvasTexture(tex); bg.colorSpace = T.SRGBColorSpace; S.background = bg;
   S.fog = new T.Fog('#c26a5c', 13, 48);
-  const sun = new T.DirectionalLight('#ffc188', 2.9); sun.position.set(7, 12, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  const sun = new T.DirectionalLight('#ffc188', 2.9); sun.position.set(7, 12, 8); sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, far: 40 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   const hemi = new T.HemisphereLight('#b5a5ff', '#6b3d44', .9); S.add(sun, hemi);
   rim.value.set('#ffb070'); rimI.value = .5;
 
   // ---------- arena
-  const g = G(); S.add(g); density(.45); reseed(7);
+  const g = G(); S.add(g); density(lite ? .16 : .45); reseed(7);
   const isle = put(g, island(9.5, '#a87a56', '#6b4648', { grass: .5, flowers: .5, fc: ['#ffd27a', '#ff9f6a', '#ffe9c0'], clear: [[0, 0, 5.2]] }), 0, -.02, 0);
   const tiles = [];
   for (let r = 0; r < 7; r++) { const n = 6 + r * 7; for (let i = 0; i < n; i++) { const a = i / n * 6.2832 + r * .3, q = .35 + r * .78; tiles.push({ p: [Math.cos(a) * q, .015 + rr(0, .03), Math.sin(a) * q], r: [0, -a, 0], s: [.7, 1, q * 6.2832 / n * .94], c: mix('#86685f', '#b18f7c', R()) }); } }
-  const tileM = M('#ffffff').clone(); tileM.onBeforeCompile = M('#ffffff').onBeforeCompile; inst(new RoundedBoxGeometry(1, .12, 1, 2, .04), tileM, tiles, g);
+  const tileM = M('#ffffff').clone(); tileM.onBeforeCompile = M('#ffffff').onBeforeCompile; inst(new RoundedBoxGeometry(1, .12, 1, lite ? 1 : 2, .04), tileM, tiles, g);
   const ringM = new T.MeshBasicMaterial({ color: C('#ffb454').multiplyScalar(1.6) });
   mesh(tor(4.1, .05, 8, 120), ringM, 0, .075, 0, g).rotation.x = 1.57;
   const props = { mole: G() }; g.add(props.mole); put(props.mole, athanor(), -6, 0, -5.8, 1.35, .5); put(props.mole, alembic('#46d9c5'), 6.6, 0, -3.4, 1.35, -.5); put(props.mole, alembic('#c77bff'), -3.6, 0, -4.7, 1, .4);
@@ -116,7 +123,7 @@ export function start(canvas, look) {
   function dress(l) {
     look = l; if (friend?.userData.id !== (l.pet ?? undefined)) { if (friend) { S.remove(friend); friend.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); } friend = l.pet ? pet(l.pet) : null; if (friend) { friend.userData.id = l.pet; friend.scale.setScalar(1.15); S.add(friend); joy.v = 5; } }
     trail = l.trail ? { id: l.trail, colors: item(l.trail).colors.map(c => C(c).multiplyScalar(1.35)) } : null; for (const k in heroes) { heroG.remove(heroes[k]); heroes[k].traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
-    for (const k in POSE) { reseed(777); const m = hero2(cls, { skin: SK[l.skin], style: l.style, hair: HAIR[l.hair], cape: item(l.cape)?.colors[0], ...POSE[k] }); m.visible = k === pose; heroes[k] = m; heroG.add(m); }
+    for (const k in POSE) { reseed(777); const m = hero2(cls, { skin: SK[l.skin], style: l.style, hair: HAIR[l.hair], cape: item(l.cape)?.colors[0], ...POSE[k] }); m.visible = k === pose; heroes[k] = slim(m); heroG.add(m); }
     squash.v = -3; sun.shadow.needsUpdate = true;
   }
   let friend = null, trail = null, yaw = .43, yawV = 0, owe = 0; const joy = sp(0);
@@ -145,22 +152,30 @@ export function start(canvas, look) {
   const dusk = sp(0), glowS = sp(0), shake = { t: 0 }; let awake = false;
 
   // ---------- renderer
-  const r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .95;
+  const r = new T.WebGLRenderer({ canvas, antialias: lite, powerPreference: 'high-performance' });
+  r.shadowMap.enabled = level < 1; r.shadowMap.type = lite ? T.PCFShadowMap : T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .95;
   S.environment = envmap(r, '#6a5aa8', '#ff9d64', '#5b3d42');
   S.traverse(m => { if (m.material?.envMapIntensity !== undefined) m.material.envMapIntensity = .45; });
   const cam = new T.PerspectiveCamera(38, 1, .1, 120);
-  const rt = new T.WebGLRenderTarget(4, 4, { samples: 4, type: T.HalfFloatType }), comp = new EffectComposer(r, rt);
+  const rt = lite ? null : new T.WebGLRenderTarget(4, 4, { samples: 4, type: T.HalfFloatType }), comp = lite ? null : new EffectComposer(r, rt);
   const bloom = new UnrealBloomPass(new T.Vector2(4, 4), .4, .75, .9);
   const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, dusk: { value: 0 }, acc: { value: accent }, lift: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'uniform sampler2D tDiffuse;uniform float dusk,lift;uniform vec3 acc;varying vec2 u;void main(){vec3 c=texture2D(tDiffuse,u).rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.08-dusk*.62);c=mix(c,c*vec3(.66,.64,.86),dusk);c+=vec3(.035,.012,.05)*(1.-smoothstep(0.,.45,l));float v=pow(length(u-.5)*1.25,2.6);c*=1.-(.32+dusk*.25)*v;c+=acc*lift*v*.9;gl_FragColor=vec4(c,1.);}' });
-  comp.addPass(new RenderPass(S, cam)); comp.addPass(bloom); comp.addPass(new OutputPass()); comp.addPass(grade);
+  if (comp) { comp.addPass(new RenderPass(S, cam)); comp.addPass(bloom); comp.addPass(new OutputPass()); comp.addPass(grade); }
+  // The light version draws straight to the screen; a plain layer on top gives the vignette and the dimming after a miss.
+  const veil = document.createElement('div'), night = document.createElement('div'); let dim = 0, odd = 0; if (lite) { veil.id = 'veil'; night.id = 'night'; canvas.after(veil, night); document.body.classList.add('lite'); r.shadowMap.autoUpdate = false; }
+  const paint = dt => { if (comp) return comp.render(dt); if (++odd % 2) r.shadowMap.needsUpdate = true; r.render(S, cam); const d = Math.round(Math.max(0, Math.min(1, dusk.x)) * 20) / 20; if (d !== dim) night.style.opacity = dim = d; };
 
   // ---------- camera: one framing for each screen shape
   let shot = 'far', drag = { x: 0, y: 0 }; const camP = new T.Vector3(), camL = new T.Vector3(), wantP = new T.Vector3(), wantL = new T.Vector3();
-  let ratio = Math.min(devicePixelRatio || 1, 2), wide = true, W = 0, H = 0;
+  let ratio = Math.min(devicePixelRatio || 1, level ? 1.25 : 2), wide = true, W = 0, H = 0;
+  const free = { top: 0, bottom: 0 }, floor = Math.min(devicePixelRatio || 1, 1.25); let lift = 0, liftTo = 0;
   function frame() {
-    const a = W / H; wide = a > 1.05; const far = wide ? Math.max(1, 1.42 / a) : 1;
+    const a = W / H; wide = a > 1.05; liftTo = 0; S.fog.near = 13; const b = !wide && free.bottom && BOX[shot];
+    if (b) {
+      const room = Math.max(120, free.bottom - free.top), px = Math.min((W - 24) / b[1], room / b[2]), D = H / (2 * Math.tan(cam.fov * Math.PI / 360) * px);
+      wantL.set(...b[0]); wantP.set(...b[3]).setLength(D).add(wantL); liftTo = H / 2 - free.top - room / 2; S.fog.near = 13 + Math.max(0, D - 12); return;
+    } const far = wide ? Math.max(1, 1.42 / a) : 1;
     if (shot === 'joy') { // keep the jump clear of the results card on every screen shape
       if (wide && H < 560) { wantP.set(2.3, 1.9, 8.2); wantL.set(1.25, 1.3, 1.55); }
       else if (wide) { wantP.set(.05, 1.9, 7.4); wantL.set(-1.0, 1.4, 1.55); }
@@ -172,7 +187,7 @@ export function start(canvas, look) {
     else if (wide) { wantP.set(-.15, 2.5, 11.6 * far); wantL.set(-.05, 1.22, 0); }
     else { const k = Math.max(1, .52 / a); wantP.set(-4.1 * k, 3.8, 11.6 * k); wantL.set(-.22, .95, .2); }
   }
-  function size() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; r.setPixelRatio(ratio); r.setSize(W, H, false); comp.setPixelRatio(ratio); comp.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); frame(); }
+  function size() { W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight; r.setPixelRatio(ratio); r.setSize(W, H, false); comp?.setPixelRatio(ratio); comp?.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); frame(); }
   size(); new ResizeObserver(size).observe(canvas); camP.copy(wantP); camL.copy(wantL);
   let grab = null;
   canvas.addEventListener('pointerdown', e => { grab = [e.clientX, e.clientY, drag.x, drag.y, yaw]; yawV = 0; canvas.setPointerCapture(e.pointerId); });
@@ -248,28 +263,32 @@ export function start(canvas, look) {
     if (!grab) { drag.x *= 1 - dt * .5; drag.y *= 1 - dt * .5; }
     const sway = calm ? 0 : Math.sin(t * .23) * .025; pp.copy(camP).sub(camL).applyAxisAngle(vv.set(0, 1, 0), drag.x + sway); pp.y += drag.y * 6; cam.position.copy(camL).add(pp);
     if (shake.t > 0 && !calm) { shake.t -= dt; const k = shake.t * .16; cam.position.x += Math.sin(t * 46) * k; cam.position.y += Math.sin(t * 39) * k * .6; }
-    cam.lookAt(camL);
+    cam.lookAt(camL); lift += (liftTo - lift) * e; if (Math.abs(lift) > .5) cam.setViewOffset(W, H, 0, lift, W, H); else if (cam.view?.enabled) cam.clearViewOffset();
   }
   function tick(now) {
     if (!on) return; requestAnimationFrame(tick); const raw = (now - last) / 1000; last = now; const dt = Math.min(.04, Math.max(0, raw));
-    step(dt); comp.render(dt);
+    step(dt); paint(dt);
     // Keep it smooth: if frames stay slow, draw fewer pixels.
-    acc += raw; frames++; if (acc >= 1) { stats.fps = Math.round(frames / acc); slow = stats.fps < 42 ? slow + 1 : 0; frames = acc = 0; if (slow >= 2 && ratio > .8) { ratio = Math.max(.8, ratio * .8); stats.ratio = ratio; slow = 0; size(); } }
+    acc += raw; frames++; if (acc >= 1) { stats.fps = Math.round(frames / acc); slow = stats.fps < (lite ? 27 : 42) ? slow + 1 : 0; frames = acc = 0; if (slow >= 2) { slow = 0; if (ratio > floor) { ratio = Math.max(floor, ratio * .8); stats.ratio = ratio; size(); } else if (lite && r.shadowMap.enabled) { r.shadowMap.enabled = false; S.traverse(m => { if (m.material) [m.material].flat().forEach(k => { k.needsUpdate = true; }); }); } } }
   }
-  theme('mole', 'alch'); r.compile(S, cam);
+  theme('mole', 'alch'); slim(S); r.compile(S, cam);
+  // Phones drop the 3D picture when they need memory. Rebuild it when it returns; if it does not, the page reloads and the quest resumes.
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); setTimeout(() => { if (r.getContext().isContextLost() && !document.hidden) dispatchEvent(new Event('worldlost')); }, 2500); });
+  canvas.addEventListener('webglcontextrestored', () => { S.environment = envmap(r, '#6a5aa8', '#ff9d64', '#5b3d42'); bg.needsUpdate = true; r.shadowMap.needsUpdate = true; size(); });
   document.addEventListener('visibilitychange', () => { if (on) { on = false; if (!document.hidden) api.play(); else paused = true; } else if (paused && !document.hidden) api.play(); }); let paused = false;
 
   const wait = ms => new Promise(f => setTimeout(f, calm ? ms * .4 : ms));
   // Small pictures drawn off screen: the hero on the map, hair choices, and companions.
   let booth = null; const album = new Map();
+  let packing; const pack = () => { clearTimeout(packing); if (lite) packing = setTimeout(() => { booth?.pr.dispose(); booth?.pr.forceContextLoss(); booth = null; }, 2500); };
   function shoot(key, make, eye, at, fov, px = 560) {
     if (album.has(key)) return album.get(key);
     if (!booth) { const pr = new T.WebGLRenderer({ alpha: true, antialias: true }); pr.setPixelRatio(1); pr.toneMapping = T.ACESFilmicToneMapping; const sc = new T.Scene(); sc.environment = envmap(pr, '#c9ccff', '#ffe0b4', '#7a5a68'); const d = new T.DirectionalLight('#ffe0b4', 3); d.position.set(-4, 8, 8); sc.add(d, new T.HemisphereLight('#c9ccff', '#7a5a68', 1.1)); booth = { pr, sc, pc: new T.PerspectiveCamera(17, 1, .1, 30) }; }
     const { pr, sc, pc } = booth; pr.setSize(px, px, false); pc.fov = fov; pc.updateProjectionMatrix(); pc.position.set(...eye); pc.lookAt(...at); const m = make(); sc.add(m); pr.render(sc, pc); const url = pr.domElement.toDataURL('image/png');
-    sc.remove(m); m.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); if (album.size > 60) album.delete(album.keys().next().value); album.set(key, url); return url;
+    sc.remove(m); m.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); if (album.size > 60) album.delete(album.keys().next().value); album.set(key, url); pack(); return url;
   }
   const model = (c, l) => { reseed(777); return hero2(c, { skin: SK[l.skin], style: l.style, hair: HAIR[l.hair], cape: item(l.cape)?.colors[0] }); };
-  const portrait = (c, l) => shoot(['p', c, l.skin, l.style, l.hair, l.cape, l.pet].join(), () => { const a = G(), m = model(c, l); m.rotation.y = .3; a.add(m); if (l.pet) { const p = pet(l.pet); p.position.set(-.78, PETS[l.pet] * .95, .3); p.rotation.y = .35; p.scale.setScalar(1.1); a.add(p); } return a; }, [.1, 1.6, 9], [-.02, 1.18, 0], 17, 1000);
+  const portrait = (c, l) => shoot(['p', c, l.skin, l.style, l.hair, l.cape, l.pet].join(), () => { const a = G(), m = model(c, l); m.rotation.y = .3; a.add(m); if (l.pet) { const p = pet(l.pet); p.position.set(-.78, PETS[l.pet] * .95, .3); p.rotation.y = .35; p.scale.setScalar(1.1); a.add(p); } return a; }, [.1, 1.6, 9], [-.02, 1.18, 0], 17, lite ? 640 : 1000);
   const bust = (c, l) => shoot(['b', c, l.skin, l.style, l.hair].join(), () => { const m = model(c, { ...l, cape: null }); m.rotation.y = .5; return m; }, [0, 2.0, 5], [-.03, 1.93, 0], 9.5, 144);
   const petPicture = id => shoot('t' + id, () => { const p = pet(id); p.rotation.y = .35; return p; }, [0, .6, 3], [0, .24, 0], 13, 144);
   const api = {
@@ -280,9 +299,11 @@ export function start(canvas, look) {
     stats, HAIR, SKIN: SK, dress,
     play() { paused = false; if (on) return; on = true; last = performance.now(); acc = frames = 0; requestAnimationFrame(tick); },
     stop() { on = false; paused = false; },
-    draw(n = 1, show = true) { for (let i = 0; i < n; i++) step(1 / 30); if (show) comp.render(); },
+    draw(n = 1, show = true) { for (let i = 0; i < n; i++) step(1 / 30); if (show) paint(1 / 30); },
+    // Where the picture is unobstructed, in pixels from the top.
+    room(top, bottom) { if (free.top === top && free.bottom === bottom) return; free.top = top; free.bottom = bottom; frame(); }, lite,
     accent(c) { accent.set(c); spell.color.set(c); shieldM.color.set(c); ringM.color.set(c).multiplyScalar(1.3); beam.material.color.set(c); rings.forEach(m => m.material.color.set(c).multiplyScalar(1.4)); },
-    shot(k, cut) { if (k === 'hero' && shot !== 'hero') { yaw = calm ? .43 : -2.9; yawV = calm ? 0 : 8.66; } if (k === 'joy') { yaw = .43; yawV = 0; joyT = 0; landed = 0; awake = false; beamTo = 0; glowS.to = 0; dusk.to = 0; shieldTo = 0; setPose('cheer'); } heroG.rotation.z = 0; shot = k; drag.x = drag.y = 0; if (k === 'hero') { vol.to = 1; setPose('idle'); } frame(); if (cut) { camP.copy(wantP); camL.copy(wantL); } },
+    shot(k, cut) { if (k === 'hero' && shot !== 'hero') { yaw = calm ? .43 : -2.9; yawV = calm ? 0 : 8.66; } if (k === 'joy') { yaw = .43; yawV = 0; joyT = 0; landed = 0; awake = false; beamTo = 0; glowS.to = 0; dusk.to = 0; shieldTo = 0; setPose('cheer'); } heroG.rotation.z = 0; shot = k; drag.x = drag.y = 0; if (k === 'hero') { vol.to = 1; setPose('idle'); } frame(); if (cut) { camP.copy(wantP); camL.copy(wantL); lift = liftTo; } },
     // Show the gas before the change, then make the change. Bars are scaled so both states fit.
     set(c) { const f = k => c ? c[k][0] / c[k][1] : 1; this.gas = f; vol.to = 1 / Math.max(1, f('V')); amt.to = Math.min(40, 24) / Math.max(1, f('n') / 2); temp.to = 1; pre.to = 1; awake = false; beamTo = 0; glowS.to = 0; setPose('idle'); shieldTo = 0; },
     change() { const f = this.gas; vol.to *= f('V'); amt.to = Math.max(4, amt.to * f('n')); temp.to = f('T'); },
@@ -301,4 +322,12 @@ export function start(canvas, look) {
     },
   };
   return api;
+}
+
+// Without 3D the quest still works: same questions, a painted scene, and the hero's picture.
+export function still(canvas) {
+  document.body.classList.add('still'); const im = new Image(); im.id = 'stand'; im.alt = ''; canvas.after(im); const nap = ms => new Promise(f => setTimeout(f, ms)), hop = k => { im.className = ''; void im.offsetWidth; im.className = k; }, no = () => {};
+  const portrait = c => `img/h_${c}.webp`, PIC = { axolotl: 'p_axolotl', mole: 'p_mole', owl: 'p_owl' };
+  return { still: true, lite: true, HAIR, SKIN: SK, stats: {}, portrait, bust: portrait, petPicture: id => `img/nb/${PIC[id] ?? 'crystal'}.webp`, theme(id, c) { im.src = portrait(c); }, accent: no, dress: no, turn: no, play: no, stop: no, set: no, change: no, room: no, draw: no, yaw: () => 0,
+    show: () => hop('hop'), shot: k => { im.className = k === 'joy' ? 'party' : ''; }, async right() { hop('hop'); await nap(900); }, async wrong() { hop('sag'); await nap(900); } };
 }

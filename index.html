@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Caveat:wght@700&family=Nunito:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=c2530e80fb">
-<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "./game.js": "./game.js?v=a42da3bd5f", "./questions.js": "./questions.js?v=22c57366f0", "./bank.js": "./bank.js?v=9d50403643", "./guide.js": "./guide.js?v=49d415f2eb", "./items.js": "./items.js?v=98c542992c", "./world.js": "./world.js?v=b176c233da", "./models.js": "./models.js?v=6df80e41ee"}}</script>
+<link rel="stylesheet" href="style.css?v=e73ce6244c">
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "./game.js": "./game.js?v=bd862222ad", "./questions.js": "./questions.js?v=22c57366f0", "./bank.js": "./bank.js?v=9d50403643", "./guide.js": "./guide.js?v=49d415f2eb", "./items.js": "./items.js?v=98c542992c", "./world.js": "./world.js?v=59ca3ff8c7", "./models.js": "./models.js?v=6df80e41ee"}}</script>
 </head>
 <body data-screen="home">
 <canvas id="world" aria-label="The Mole Hills guardian. Drag to look around."></canvas>
@@ -37,6 +37,7 @@
   <div id="land"><img src="img/land.webp" alt="One continent with five regions"><div id="pins"></div></div>
   <img id="guide" alt="">
   <div class="glass card" id="place">
+    <div class="tabs five" id="regions" role="tablist"><i></i></div>
     <svg id="placeIcon"><use/></svg>
     <div class="words" aria-live="polite"><h2></h2><p></p><span id="finds" role="img"></span></div>
     <button class="round acc" id="enter"><svg><use/></svg></button>
@@ -116,6 +117,6 @@
 <div id="iris" aria-hidden="true"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="icons"></defs></svg>
-<script type="module" src="game.js?v=a42da3bd5f"></script>
+<script type="module" src="game.js?v=bd862222ad"></script>
 </body>
 </html>
