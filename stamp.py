@@ -1,7 +1,7 @@
 """Run before each push: gives every code file a new address when its contents change,
 so a browser can never mix an old saved file with a new page."""
 import hashlib, json, re
-FILES = ['game.js', 'questions.js', 'bank.js', 'guide.js', 'items.js', 'world.js', 'models.js']
+FILES = ['game.js', 'questions.js', 'bank.js', 'hints.js', 'guide.js', 'items.js', 'world.js', 'models.js']
 tag = lambda f: f + '?v=' + hashlib.sha256(open(f, 'rb').read()).hexdigest()[:10]
 page = open('index.html').read()
 imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', page, re.S).group(1))['imports']

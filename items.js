@@ -1,5 +1,5 @@
 // Everything a hero can wear. Each land gives its three keepsakes in order, one per day. The rest are bought with sparks.
-export const PRICE = { hint: 20 }, PAY = { first: 10, later: 5, full: 50 };
+export const PAY = { first: 10, later: 5, full: 50 };
 const of = (slot, rows) => rows.map(([id, name, from, colors]) => ({ id, slot, name, colors, ...(typeof from === 'number' ? { price: from } : { land: from }) }));
 export const ITEMS = [
   ...of('cape', [['ember', 'Ember cape', 'mole', ['#e2702c']], ['storm', 'Storm cape', 'joule', ['#3f78dc']], ['noon', 'Sunlit cape', 'peer', ['#e6b23c']], ['moss', 'Moss cape', 'gene', ['#79a53c']], ['night', 'Night cape', 'star', ['#4a3cab']], ['rose', 'Rose cape', 200, ['#dc648f']], ['snow', 'Snow cape', 200, ['#e6ebf4']]]),

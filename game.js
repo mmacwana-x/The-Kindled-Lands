@@ -1,6 +1,6 @@
 import { quest, make, show, TOPICS, ALL } from './questions.js';
 import { GUIDE } from './guide.js';
-import { ITEMS, SLOTS, PRICE, PAY, item, finds } from './items.js';
+import { ITEMS, SLOTS, PAY, item, finds } from './items.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const wait = ms => new Promise(f => setTimeout(f, ms));
@@ -107,7 +107,8 @@ const alive = () => mem.set('k-live', LIVE.includes(screen()) && !document.hidde
 addEventListener('worldlost', () => { mem.set('k-low', Math.min(2, level + 1)); mem.set('k-live', 0); location.reload(); });
 // Tell the camera which part of the screen is free, so the panel never covers the hero.
 const PANEL = { duel: '#ask', hero: '#wardrobe', rest: '#result' };
-function room() { const s = screen(), p = PANEL[s] && $(PANEL[s]); if (!p || !world || !p.offsetHeight) return; const top = $('nav').offsetTop + $('nav').offsetHeight + (s === 'duel' && $('#gas').style.opacity !== '0' ? $('#gas').offsetHeight + 8 : 0), bottom = p.offsetTop - 8; world.room(top, bottom); document.documentElement.style.setProperty('--mid', (top + Math.max(top + 140, bottom)) / 2 + 'px'); }
+let party = false; // the celebration fills the screen before the summary slides in
+function room() { const s = screen(), p = PANEL[s] && $(PANEL[s]); if (!p || !world || !p.offsetHeight) return; const top = $('nav').offsetTop + $('nav').offsetHeight + (s === 'duel' && $('#gas').style.opacity !== '0' ? $('#gas').offsetHeight + 8 : 0), bottom = s === 'rest' && party ? innerHeight - 24 : p.offsetTop - 8; world.room(top, bottom); document.documentElement.style.setProperty('--mid', (top + Math.max(top + 140, bottom)) / 2 + 'px'); }
 { const see = new ResizeObserver(room); Object.values(PANEL).forEach(p => see.observe($(p))); addEventListener('resize', room); }
 const go = s => { document.body.dataset.screen = s; alive(); room(); if (LIVE.includes(s)) world?.play(); else setTimeout(() => { if (!LIVE.includes(screen())) world?.stop(); }, 450); };
 async function iris(x, y, during) { const i = $('#iris'); i.style.setProperty('--ix', x + 'px'); i.style.setProperty('--iy', y + 'px'); await wait(20); i.classList.add('shut'); await wait(520); await during(); i.style.setProperty('--ix', '50%'); i.style.setProperty('--iy', '45%'); await wait(80); i.classList.remove('shut'); }
@@ -178,34 +179,42 @@ function chips(q, answer) {
 function ask(resumed) {
   const q = Q[pos]; if (!resumed) { missed = hinted = false; out = []; } locked = false; drawPips(); world.set(q.change); $('#question').textContent = q.ask; $('#note').hidden = true; chips(q);
   if (q.change) setTimeout(() => Q[pos] === q && world.change(), 500);
-  const most = Math.max(...q.options.map(o => o.label.length)), long = most > 14, box = $('#options'); box.className = long ? 'long' : most > 6 ? 'mid' : ''; box.style.setProperty('--n', q.options.length);
-  box.replaceChildren(...q.options.map((o, i) => { const b = el('button', 'opt acc'); if (o.icon) b.append(icon(o.icon)); b.append(o.label); b.style.setProperty('--i', i); b.disabled = out.includes(o.label); b.onclick = () => answer(o, b); return b; })); if (missed || hinted) clue(q); drawHint(); $('#ask').classList.remove('away'); room(); checkpoint();
+  const most = Math.max(...q.options.map(o => o.label.length)), long = most > 14, box = $('#options'); box.className = long ? 'long' : most > 5 ? 'mid' : ''; box.style.setProperty('--n', q.options.length);
+  box.replaceChildren(...q.options.map((o, i) => { const b = el('button', 'opt acc'); if (o.icon) b.append(icon(o.icon)); b.append(o.label); b.style.setProperty('--i', i); b.disabled = out.includes(o.label); b.onclick = () => answer(o, b); return b; })); if (missed || hinted) teach(q); drawHint(); $('#ask').classList.remove('away'); room(); checkpoint();
 }
-// A hint costs sparks, removes wrong answers, and shows the equation if there is one.
-function drawHint() { const h = $('#hint'), left = Q[pos].options.filter(o => !o.ok && !out.includes(o.label)).length; h.classList.toggle('gone', hinted || missed || left < 2); h.disabled = save.sparks < PRICE.hint; h.setAttribute('aria-label', `Hint, ${PRICE.hint} sparks`); }
+// A hint is free and teaches the idea; the question then earns less.
+function drawHint() { $('#hint').classList.toggle('gone', hinted || missed); }
 function hint() {
-  const h = $('#hint'); if (locked || h.disabled || h.classList.contains('gone')) return; const q = Q[pos], wrong = q.options.filter(o => !o.ok && !out.includes(o.label)).sort(() => Math.random() - .5).slice(0, q.options.length > 3 ? 2 : 1);
-  hinted = true; save.sparks -= PRICE.hint; for (const o of wrong) { out.push(o.label); $$('#options .opt')[q.options.indexOf(o)].disabled = true; } clue(q); drawHint(); checkpoint(); drawSparks();
+  if (locked || $('#hint').classList.contains('gone')) return; hinted = true; world.wave(); teach(Q[pos]); drawHint(); checkpoint();
 }
 $('#hint').onclick = hint;
 function mark(ok, gain) { const m = $('#mark'); m.className = ''; const f = el('div', 'face ' + (ok ? 'yes' : 'no'), icon(ok ? 'check' : 'close')); f.setAttribute('role', 'img'); f.setAttribute('aria-label', ok ? 'Right' : 'Not yet'); m.replaceChildren(...(ok ? [el('i', 'ring'), el('i', 'ring')] : []), f, ...(gain ? [el('span', 'gain', icon('spark', 'solid'), '+' + gain)] : [])); }
 const unmark = async () => { $('#mark').classList.add('bye'); await wait(240); $('#mark').replaceChildren(); };
-const note = (...kids) => { const n = $('#note'); n.replaceChildren(...kids); n.hidden = false; replay(n, 'swap'); };
-// After a miss, show the equation with the changed quantities lit.
-function clue(q) {
-  const r = row(q); if (!r) return; const e = q.eq ?? { out: 'P', top: 'n R T', bot: 'V' }, hot = r.filter(([, v]) => v !== '=').map(([k]) => k), side = t => el('i', '', ...t.split(' ').flatMap((w, i) => [i ? ' ' : '', hot.includes(w.replace(/²$/, '')) ? el('b', '', w) : w]));
-  note(el('span', 'eq', e.out + ' =', el('span', e.bot ? '' : 'flat', side(e.top), ...(e.bot ? [side(e.bot)] : []))), ...(q.temps ? [el('span', '', 'K = °C + 273')] : []));
+const note = (...kids) => { const n = $('#note'); n.className = 'glass'; n.replaceChildren(...kids); n.hidden = false; replay(n, 'swap'); };
+// The region's mascot does the teaching.
+const mascot = () => finds(LANDS[at].id).find(i => i.slot === 'pet'), called = () => mascot().name.split(' ')[0];
+const face = () => { const m = new Image(); m.src = world.petPicture(mascot().id); m.alt = ''; return m; };
+function tell(...kids) { note(face(), el('span', 'tell', el('small', '', called()), ...kids)); $('#note').classList.add('says'); }
+const RULE = 'Above the line, change goes the same way. Below the line, it goes the opposite way.';
+// After a miss or a hint: the idea behind the question, or its equation with the changed quantities lit.
+function teach(q) {
+  const r = row(q); if (!r) return tell(q.tip ?? ''); const e = q.eq ?? { out: 'P', top: 'n R T', bot: 'V' }, hot = r.filter(([, v]) => v !== '=').map(([k]) => k), side = t => el('i', '', ...t.split(' ').flatMap((w, i) => [i ? ' ' : '', hot.includes(w.replace(/²$/, '')) ? el('b', '', w) : w]));
+  tell(el('span', 'eq', e.out + ' =', el('span', e.bot ? '' : 'flat', side(e.top), ...(e.bot ? [side(e.bot)] : []))), el('span', 'rule', q.temps ? 'Change °C to kelvin first: add 273.' : e.bot ? RULE + (/²/.test(e.top + e.bot) ? ' Square the change if the symbol is squared.' : '') : 'Square the change if the symbol is squared.'));
 }
 async function answer(o, b) {
   if (locked) return; locked = true; const q = Q[pos], r = run; $('#ask').classList.add('away');
   if (!o.ok) {
-    if (!missed) { missed = true; record(q, false); } b.disabled = true; out.push(o.label); checkpoint(); mark(false); await world.wrong(); if (r !== run || screen() !== 'duel') return; await unmark(); clue(q); $('#ask').classList.remove('away'); locked = false; return;
+    const over = missed; if (!missed) { missed = true; record(q, false); } b.disabled = true; out.push(o.label); checkpoint(over ? pos + 1 : pos); mark(false); await world.wrong(); if (r !== run || screen() !== 'duel') return; await unmark(); $('#hint').classList.add('gone');
+    // First miss: learn the idea and try once more. Second miss: see the answer and why. Guessing through the list never pays.
+    if (over) { const yes = q.options.find(a => a.ok).label; tell(el('b', '', yes), el('span', 'rule', q.note ?? q.why.parts.join(', ') + ', so ' + q.why.out + ' ' + (q.why.p === '=' ? 'stays the same' : q.why.p) + '.')); if (q.why) chips(q, q.why.p); more(pos === Q.length - 1); } else { teach(q); locked = false; }
+    $('#ask').classList.remove('away'); return;
   }
-  const gain = (first[q.kind] === undefined && !missed && !hinted ? PAY.first : PAY.later) * (double ? 2 : 1); if (!missed) record(q, true); save.sparks += gain; earned += gain;
+  const gain = missed ? 0 : (first[q.kind] === undefined && !hinted ? PAY.first : PAY.later) * (double ? 2 : 1); if (!missed) record(q, true); save.sparks += gain; earned += gain;
   const end = pos === Q.length - 1; checkpoint(pos + 1); const fly = world.right(q.change && q.p, end); await wait(430); if (r !== run) return; mark(true, gain); drawSparks(); if (q.why) chips(q, q.why.p); drawPips(); await fly; if (r !== run || screen() !== 'duel') return; await unmark();
   if (q.why) note(...q.why.parts.map(t => el('span', '', t)), icon('next'), el('b', '', q.why.out + ' ' + q.why.p)); else note(q.note); $('#hint').classList.add('gone');
-  const n = el('button', 'opt acc next', icon(end ? 'lantern' : 'next')); n.setAttribute('aria-label', end ? 'Light the lantern' : 'Next'); n.onclick = next; const box = $('#options'); box.className = ''; box.replaceChildren(n); $('#ask').classList.remove('away');
+  more(end); $('#ask').classList.remove('away');
 }
+function more(end) { const n = el('button', 'opt acc next', icon(end ? 'lantern' : 'next')); n.setAttribute('aria-label', end ? 'Light the lantern' : 'Next'); n.onclick = next; const box = $('#options'); box.className = ''; box.replaceChildren(n); }
 function record(q, ok) {
   const k = q.kind; if (Number.isInteger(q.id)) { save.seen[k] = [...(save.seen[k] ?? []).filter(i => i !== q.id), q.id]; const m = (save.miss[k] ?? []).filter(i => i !== q.id); save.miss[k] = ok && !hinted ? m : [...m, q.id]; }
   if (first[k] === undefined && ok && hinted) first[k] = 'hint'; else if (first[k] === undefined) { first[k] = ok; const t = save.tally[k] ??= [0, 0]; t[0] += ok; t[1]++; if (!ok) Q.push(make(k, { ...save, miss: {} }, q.id)); } else retried[k] = ok;
@@ -226,10 +235,14 @@ function prizeRow(i) {
 function finish() {
   const good = kinds.filter(k => first[k] === true).length; const land = LANDS[at], step = good >= 5 ? Math.min(3, (save.lands[land.id]?.step ?? 0) + 1) : 1, days = [1, 1, 3, 7][step], say = SAY[land.id]; save.lands[land.id] = { step, due: today() + days * DAY }; delete save.quests[land.id];
   // One keepsake per land per day. Once a land has given all three, it pays sparks instead.
-  let prize = null; const fresh = save.got[land.id] !== today(); if (fresh) { save.got[land.id] = today(); prize = finds(land.id).find(i => !save.owned.includes(i.id)); if (prize) save.owned.push(prize.id); else { save.sparks += PAY.full; earned += PAY.full; } } keep(); drawSparks();
+  let prize = null, bonus = 0; const fresh = save.got[land.id] !== today(); if (fresh) { save.got[land.id] = today(); prize = finds(land.id).find(i => !save.owned.includes(i.id)); if (prize) save.owned.push(prize.id); else { bonus = PAY.full; save.sparks += bonus; earned += bonus; } } keep(); drawSparks();
   const lamps = el('div', 'lamps', ...kinds.map((k, i) => { const s = icon('lantern', lit(k) ? 'lit' : ''); s.style.setProperty('--i', i); return s; })); lamps.setAttribute('role', 'img'); lamps.setAttribute('aria-label', kinds.filter(lit).length + ' of 6 lanterns lit');
   const again = el('button', 'round glass', icon('again')); again.setAttribute('aria-label', 'Play again'); again.onclick = () => { world.shot('far', true); begin(); go('duel'); }; const map = el('button', 'round acc', icon('map-i')); map.id = 'done'; map.setAttribute('aria-label', 'Back to the map'); map.onclick = toMap;
-  $('#result').replaceChildren(el('h2', '', `${good} of 6 on the first try`), lamps, el('div', 'pay', icon('spark', 'solid'), `+${earned}${double ? ' doubled' : ''}`), ...(prize ? [prizeRow(prize)] : []), el('p', '', 'Say it out loud: ' + say[Math.floor(Math.random() * say.length)] + '.'), el('p', '', days === 1 ? 'Relight tomorrow' : `Relight in ${days} days`), el('div', 'pair', again, map)); world.shot('joy', true); replay(canvas, 'arrive'); go('rest');
+  // Every line shows where its sparks came from, and the lines add up to the total.
+  const by = double ? 2 : 1, hints = kinds.filter(k => first[k] === 'hint').length, missedN = kinds.filter(k => first[k] === false).length, back = kinds.filter(k => first[k] === false && retried[k] === true).length;
+  const line = (name, count, n, cls = '') => el('div', cls, el('span', '', name), el('span', '', count), el('b', '', '+' + n));
+  const ledger = el('div', 'ledger', line('Right first try', `${good} of 6`, good * PAY.first * by), ...(hints ? [line('Right with a hint', `${hints}`, hints * PAY.later * by)] : []), ...(missedN ? [line('Second chances', `${back} of ${missedN}`, back * PAY.later * by)] : []), ...(bonus ? [line('Daily bonus', '', bonus)] : []), line(double ? 'Earned, doubled for relighting' : 'Earned', '', earned, 'sum'));
+  $('#result').replaceChildren(el('h2', '', `${kinds.filter(lit).length} of 6 lanterns lit`), lamps, ledger, ...(prize ? [prizeRow(prize)] : []), el('div', 'aloud', face(), el('p', '', `Explain to ${called()} out loud: ${say[Math.floor(Math.random() * say.length)]}.`)), el('div', 'pair', again, el('p', '', days === 1 ? 'Relight tomorrow' : `Relight in ${days} days`), map)); party = true; $('#result').classList.add('later'); go('rest'); world.shot('joy', true); replay(canvas, 'arrive'); const r = run; setTimeout(() => { if (r !== run) return; party = false; $('#result').classList.remove('later'); room(); }, 2600);
 }
 const toMap = () => { if (trying) { trying = null; world.dress(outfit()); } run++; busy = false; shut(); go('map'); choose(at, true); rehearse(); };
 

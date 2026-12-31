@@ -1,6 +1,7 @@
 // Quests: six topics per region, following the Praxis 5436 outline.
 // Facts come from bank.js. Gas and equation questions are generated, so their numbers and answers are always fresh.
 import { BANK } from './bank.js';
+import { HINTS } from './hints.js';
 export const TOPICS = {
   mole: { gases: 'Gases', matter: 'Matter', atoms: 'Atoms', bonds: 'Bonds', reactions: 'Reactions', solutions: 'Solutions' },
   joule: { motion: 'Motion', forces: 'Forces', energy: 'Energy', electricity: 'Electricity', magnetism: 'Magnetism', waves: 'Waves' },
@@ -81,7 +82,7 @@ function fact(kind, memory, skip) {
   const bank = BANK[kind], missed = (memory.miss?.[kind] ?? []).filter(i => i < bank.length && i !== skip), seen = memory.seen?.[kind] ?? [];
   let fresh = bank.map((_, i) => i).filter(i => !seen.includes(i) && i !== skip); if (!fresh.length) { const recent = seen.slice(-Math.floor(bank.length / 2)); fresh = bank.map((_, i) => i).filter(i => !recent.includes(i) && i !== skip); }
   const id = missed.length && Math.random() < .6 ? pick(missed) : pick(fresh), [ask, right, a, b, c, note] = bank[id];
-  return { kind, id, ask, note, options: shuffle([{ label: right, ok: true }, ...[a, b, c].map(label => ({ label, ok: false }))]) };
+  return { kind, id, ask, note, tip: HINTS[kind][id], options: shuffle([{ label: right, ok: true }, ...[a, b, c].map(label => ({ label, ok: false }))]) };
 }
 export function make(kind, memory = {}, skip = -1) {
   if (kind === 'gases') return pick([direction, strength, combination, kelvin])();

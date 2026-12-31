@@ -20,7 +20,7 @@ Tap or click a region. On a keyboard: arrow keys change region, 1–4 answer, En
 
 ## Sparks and keepsakes
 
-Right answers earn sparks, and relighting a lantern on time doubles them. Spend them on hints or in the wardrobe. The first quest each day in a region gives a keepsake: a cape, then a trail, then a companion.
+Right answers earn sparks, and relighting a lantern on time doubles them. Spend them in the wardrobe. Hints are free, but a hinted question earns less. The first quest each day in a region gives a keepsake: a cape, then a trail, then a companion.
 
 ## Saving
 
